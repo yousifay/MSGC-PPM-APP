@@ -1,5 +1,5 @@
 // Offline cache. Bump VERSION on every release so tablets pick up the new app.
-const VERSION = 'msgc-ppm-1.3';
+const VERSION = 'msgc-ppm-1.4';
 const FILES = ['./', './index.html', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k))))); self.clients.claim(); });
