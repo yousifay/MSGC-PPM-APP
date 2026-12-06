@@ -118,12 +118,13 @@ canvas.sigpad{width:100%;height:190px;background:#fff;border:2px dashed #9AA3B8;
 input[type=date]{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:16px}
 
 .room.wide{width:100%;min-height:70px;border-color:var(--nav);border-width:1.5px}
+
+.card.warnc{border:1.5px solid #E0A800;background:#FFFBEA}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <div id="app-routine" hidden></div>
-<div id="rapp" hidden></div>
 <script>/*!
 
 JSZip v3.10.1 - A JavaScript class for generating and reading zip files
@@ -1244,7 +1245,7 @@ const DOCX = (() => {
 if (typeof module !== 'undefined') module.exports = { CORE, DOCX };
 </script>
 <script>(() => {
-const APP_VERSION = '1.4';
+const APP_VERSION = '1.5';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1281,7 +1282,10 @@ const MORE_AR = {
   'Every NO and N/A needs a photo and a remark; every asset needs one general photo.': 'كل "لا" و"لا ينطبق" تحتاج صورة وملاحظة؛ وكل أصل يحتاج صورة عامة واحدة.',
   'Fire extinguishers': 'طفايات الحريق', 'Fire alarm panels': 'لوحات الإنذار', 'Aerosol rooms': 'غرف الإيروسول', 'Hose reels': 'بكرات الخراطيم', 'FM200 rooms': 'غرف FM200',
   'Basement': 'البدروم', 'Basement 1': 'البدروم 1', 'Basement 2': 'البدروم 2', 'Basement 3': 'البدروم 3', 'Other': 'أخرى', 'Other locations': 'مواقع أخرى', 'Area A': 'المنطقة A', 'Area B': 'المنطقة B', 'Area C': 'المنطقة C', 'Area E': 'المنطقة E',
-  'Fire alarm control panel': 'لوحة إنذار الحريق', 'Reports for the completed assets can be downloaded now; the summary is marked INTERIM until the visit is finished.': 'يمكن تنزيل تقارير الأصول المكتملة الآن؛ يُكتب على الملخص "مؤقت" حتى إنهاء الزيارة.', 'Reports become available as each asset is completed.': 'تتوفر التقارير عند اكتمال كل أصل.', 'Visit finished': 'انتهت الزيارة', 'marks are locked.': 'العلامات مقفلة.', 'Before finishing': 'قبل إنهاء الزيارة',
+  'Fire alarm control panel': 'لوحة إنذار الحريق', 'Daily backup': 'النسخة الاحتياطية اليومية', 'Download daily backup (.zip)': 'تنزيل النسخة الاحتياطية اليومية (.zip)',
+  'Downloads one zip with every Word report available so far and a backup of each visit (not yet sent, or changed in the last 7 days), for all sites and the general checklist. Do this at the end of every day and send it to the office, so nothing is lost if the tablet clears its storage.': 'ينزّل ملفاً واحداً يحتوي كل تقارير Word المتاحة ونسخة احتياطية لكل زيارة (غير المرسلة أو التي عُدلت خلال آخر 7 أيام)، لكل المواقع والفحص العام. نفّذ ذلك نهاية كل يوم وأرسله إلى المكتب حتى لا يضيع شيء إذا مسح الجهاز ذاكرته.',
+  'Last daily backup:': 'آخر نسخة يومية:', 'No daily backup yet': 'لا توجد نسخة يومية بعد', 'site visits included': 'زيارات مواقع مشمولة', 'Nothing to back up yet': 'لا يوجد شيء للنسخ بعد',
+  'Building daily backup…': 'جارٍ إعداد النسخة اليومية…', 'Planned': 'مخطط', 'FM200 extinguishing panels (FECP)': 'لوحات إطفاء FM200', 'Reports for the completed assets can be downloaded now; the summary is marked INTERIM until the visit is finished.': 'يمكن تنزيل تقارير الأصول المكتملة الآن؛ يُكتب على الملخص "مؤقت" حتى إنهاء الزيارة.', 'Reports become available as each asset is completed.': 'تتوفر التقارير عند اكتمال كل أصل.', 'Visit finished': 'انتهت الزيارة', 'marks are locked.': 'العلامات مقفلة.', 'Before finishing': 'قبل إنهاء الزيارة',
   'Complete at least one asset first.': 'أكمل أصلاً واحداً على الأقل أولاً.', 'Visit summary': 'ملخص الزيارة', 'Reopen visit': 'إعادة فتح الزيارة', 'Tap again to reopen the visit for editing': 'اضغط مرة أخرى لإعادة فتح الزيارة للتعديل',
   'Finish visit (locks the marks)': 'إنهاء الزيارة (قفل العلامات)', 'Print the reports, sign and stamp them, and send them with the backup file to the office.': 'اطبع التقارير ووقّعها واختمها، وأرسلها مع ملف النسخة الاحتياطية إلى المكتب.',
   'Reports are available once the visit is finished.': 'التقارير متاحة بعد إنهاء الزيارة.', 'The visit is finished and locked. Reopen it from the end of the visit page.': 'الزيارة منتهية ومقفلة. يمكن إعادة فتحها من صفحة نهاية الزيارة.',
@@ -1459,11 +1463,33 @@ async function dlSys(v, sys) {
   const z = new JSZip(); for (const x of rs) z.file(x.name, x.blob);
   await saveFile(safe(`${sys.file} - ${root(v)}`) + '.zip', await z.generateAsync({ type: 'blob' }));
 }
-async function backup(v) {
-  flush(); const z = new JSZip(), meta = {};
+async function backupBlob(v) {
+  const z = new JSZip(), meta = {};
   for (const id of new Set(photoRefs(v))) { const p = mem.photos[id]; if (!p) continue; z.file(`photos/${id}.jpg`, dataBytes(p.data)); meta[id] = { w: p.w, h: p.h }; }
   z.file('visit.json', JSON.stringify({ app: 'msgc-ppm', version: APP_VERSION, site: v.siteId, saved: new Date().toISOString(), visit: v, photos: meta }, null, 1));
-  if (await saveFile(safe(`BACKUP ${root(v)} ${v.id}`) + '.zip', await z.generateAsync({ type: 'blob' }))) { v.backedUp = Date.now(); save(v); render(); }
+  return z.generateAsync({ type: 'blob' });
+}
+async function backup(v) { flush(); if (await saveFile(safe(`BACKUP ${root(v)} ${v.id}`) + '.zip', await backupBlob(v))) { v.backedUp = Date.now(); save(v); render(); } }
+// Daily backup: one zip with the Word reports available so far and a restorable backup of every visit
+// that is not yet sent or was changed in the last 7 days, for all sites and the general checklist.
+const dailyVisits = () => { const week = Date.now() - 7 * 864e5; return Object.values(mem.visits).filter(v => siteById(v.siteId) && (!v.sent || (v.updated || v.created) >= week)); };
+const today = () => { const d = new Date(); return `${pad2(d.getDate())}-${pad2(d.getMonth() + 1)}-${d.getFullYear()}`; };
+let lastDaily = 0; try { lastDaily = Number(localStorage.getItem('msgc-ppm-daily') || 0); } catch {}
+async function dailyBackup() {
+  flush(); const z = new JSZip(), top = `MSGC daily backup ${today()}/`, keepSite = S.siteId; let n = 0;
+  try {
+    for (const v of dailyVisits()) {
+      S.siteId = v.siteId; const f = top + safe(root(v)) + '/';
+      if (doneCount(v, scopeAssets(v))) {
+        z.file(f + 'Visit Summary.docx', await summaryDoc(v));
+        for (const sys of site().systems) for (const x of await sysReports(v, sys)) z.file(f + (x.folder ? x.folder + '/' : '') + x.name, x.blob);
+      }
+      z.file(f + safe(`BACKUP ${root(v)} ${v.id}`) + '.zip', await backupBlob(v)); v.backedUp = Date.now(); save(v); n++;
+    }
+  } finally { S.siteId = keepSite; }
+  if (window.__routineDaily) for (const x of await window.__routineDaily()) { z.file(top + 'General routine inspection/' + safe(x.name), x.blob); n++; }
+  if (!n) return toast(t('Nothing to back up yet'));
+  if (await saveFile(`MSGC daily backup ${today()}.zip`, await z.generateAsync({ type: 'blob' }))) { lastDaily = Date.now(); try { localStorage.setItem('msgc-ppm-daily', String(lastDaily)); } catch {} render(); }
 }
 async function restore(file) {
   const z = await JSZip.loadAsync(file), f = z.file('visit.json'); if (!f) throw new Error('Not a backup file');
@@ -1507,11 +1533,14 @@ function storeNote() {
   return `<div class="note bad"><b>${t('Nothing is being saved in this view.')}</b> ${t('If this page closes, the visit is lost. Open the file in Chrome (Android) or Safari (iPhone), or send the backup file after every system.')}</div>`;
 }
 const lockNote = v => locked(v) ? `<div class="note ok">&#128274; ${t('The visit is finished and locked. Reopen it from the end of the visit page.')}</div>` : '';
-function assetBtn(v, a) { const [s, c] = statusOf(v, a); return `<button class="room ${inScope(v, a.sys) ? '' : 'out'}" data-act="asset" data-id="${a.id}" ${inScope(v, a.sys) ? '' : 'disabled'}><b dir="ltr">${h(a.tag)}</b>${a.tag.includes(a.name) || !a.name ? '' : `<span class="muted">${h(t(a.name))}</span>`}<span class="pill ${c}">${h(s)}</span></button>`; }
+function assetBtn(v, a) { const [s, c] = statusOf(v, a); return `<button class="room ${inScope(v, a.sys) ? '' : 'out'}" data-act="asset" data-id="${a.id}" ${inScope(v, a.sys) ? '' : 'disabled'}><b dir="ltr">${h(a.tag)}</b>${a.tag.includes(a.name) || !a.name ? '' : `<span class="muted">${h(t(a.name))}</span>`}${a.planned ? `<span class="muted">${t('Planned')} ${h(a.planned)}</span>` : ''}<span class="pill ${c}">${h(s)}</span></button>`; }
 const followBtns = (key, val, lk) => `<span class="fbtn">${[['open', 'Still applies'], ['resolved', 'Resolved']].map(([v, l]) => `<button class="${val === v ? 'on ' + v : ''}" data-follow="${key}" data-v="${v}" ${lk ? 'disabled' : ''}>${t(l)}</button>`).join('')}</span>`;
 
 function renderHome() {
+  const dv = dailyVisits().length, doneToday = lastDaily && new Date(lastDaily).toDateString() === new Date().toDateString();
   app.innerHTML = bar(t('MSGC PPM Inspection'), false, 'v' + APP_VERSION) + `<main>${storeNote()}
+    <div class="card ${doneToday ? '' : 'warnc'}"><h2>${t('Daily backup')}</h2><p class="muted" style="margin-top:0">${t('Downloads one zip with every Word report available so far and a backup of each visit (not yet sent, or changed in the last 7 days), for all sites and the general checklist. Do this at the end of every day and send it to the office, so nothing is lost if the tablet clears its storage.')}</p>
+      <div class="row"><button class="btn" data-act="daily">${t('Download daily backup (.zip)')}</button><span class="muted">${lastDaily ? `${t('Last daily backup:')} ${new Date(lastDaily).toLocaleString([], { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : t('No daily backup yet')}${dv ? ` &middot; ${dv} ${t('site visits included')}` : ''}</span></div></div>
     ${allSites().length ? '' : `<div class="note bad">No sites on this tablet yet. Tap <b>Load site file</b> below and choose the MSGC site file sent by the office.</div>`}
     <div class="card"><button class="room wide" data-act="routine"><b>${t('General routine inspection')}</b><span class="muted">${t('Any site: fire pumps, fire alarm panel, hose cabinets. Scope switches and on-screen signatures.')}</span></button></div>
     <div class="card"><h2>${t('Contract sites (PPM)')}</h2><div class="rooms">${allSites().map(s => { const vs = visitsOf(s.id), ns = vs.filter(v => !v.sent).length;
@@ -1660,9 +1689,9 @@ app.addEventListener('click', async e => {
   if (act !== 'reopen' && act !== 'clearasset' && S.arm) S.arm = '';
   if (act === 'lang') { LANG = isAr() ? 'en' : 'ar'; try { localStorage.setItem('msgc-lang', LANG); } catch {} return keep(render); }
   if (act === 'back') { flush(); return go(S.view === 'asset' ? S.from : S.view === 'sys' ? 'visit' : S.view === 'visit' ? 'site' : 'home'); }
+  if (act === 'daily') return busy(t('Building daily backup\u2026'), dailyBackup);
   if (act === 'routine') { flush(); app.hidden = true; const r = document.getElementById('app-routine'); r.hidden = false; if (window.__routineShow) window.__routineShow(); return; }
   if (act === 'site') return go('site', { siteId: b.dataset.id, nv: null });
-  if (act === 'routine') { flush(); app.hidden = true; $('#rapp').hidden = false; return window.ROUTINE_SHOW(); }
   if (act === 'new') {
     const nv = S.nv; if (!nv.date || !nv.no || !nv.tech.trim()) { S.showErrs = true; return keep(render); }
     const x = { id: 'V' + Date.now().toString(36).toUpperCase(), siteId: S.siteId, app: APP_VERSION, created: Date.now(), date: nv.date, visitNo: Number(nv.no), technician: nv.tech.trim(), annual: !!nv.annual, owner: {}, assets: {}, sysFollow: {}, sent: false };
@@ -1753,7 +1782,6 @@ app.addEventListener('change', async e => {
 });
 let rz, lastW = innerWidth; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (innerWidth !== lastW && app.querySelector('canvas.sigpad')) { lastW = innerWidth; keep(render); } }, 250); });
 
-window.MSGC_HOME = () => { $('#rapp').hidden = true; app.hidden = false; try { LANG = localStorage.getItem('msgc-lang') || 'en'; } catch {} go('home'); };
 window.__ppmShow = () => { document.getElementById('app-routine').hidden = true; app.hidden = false; try { LANG = localStorage.getItem('msgc-lang') || LANG; } catch {} go('home'); };
 (async () => { applyLang(); await openDB(); await loadAll(); await askPersist(); render(); })();
 })();
@@ -2187,19 +2215,31 @@ function exportSig(who) {
 const safe = s => s.replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, ' ').trim();
 const fname = r => safe(`Routine Inspection - ${r.info.client} - ${r.info.site} - ${r.info.reportNo} - ${r.info.date.replace(/\//g, '-')}`);
 async function busy(label, fn) { toast(label, 1500); try { await fn(); } catch (e) { console.error(e); toast(t('Failed: ') + (e && e.message || e), 5000); } }
-async function wordReport(r) {
+async function wordBlob(r) {
   const plan = CORE.plan(r);
   const photos = plan.photos.map(p => { const ph = mem.photos[p.id]; return { bytes: dataBytes(ph.data), w: ph.w, h: ph.h, caption: p.caption }; });
   const sg = x => x && x.img ? { bytes: dataBytes(x.img), w: x.w, h: x.h, at: x.at } : null;
-  const blob = await DOCX.build(JSZip, { rep: r, plan, photos, sigs: { tech: sg(r.sig.tech), client: r.status.includes('absent') ? null : sg(r.sig.client) }, brand: BRAND });
-  await saveFile(fname(r) + '.docx', blob);
+  return DOCX.build(JSZip, { rep: r, plan, photos, sigs: { tech: sg(r.sig.tech), client: r.status.includes('absent') ? null : sg(r.sig.client) }, brand: BRAND });
 }
-async function backup(r) {
-  flush(); const z = new JSZip(), meta = {};
+async function wordReport(r) { await saveFile(fname(r) + '.docx', await wordBlob(r)); }
+async function backupBlob(r) {
+  const z = new JSZip(), meta = {};
   for (const it of Object.values(r.items)) for (const id of (it.photos || [])) { const p = mem.photos[id]; if (p) { z.file(`photos/${id}.jpg`, dataBytes(p.data)); meta[id] = { w: p.w, h: p.h }; } }
   z.file('report.json', JSON.stringify({ app: 'msgc-ppm-routine', saved: new Date().toISOString(), report: r, photos: meta }, null, 1));
-  if (await saveFile('BACKUP ' + fname(r) + '.zip', await z.generateAsync({ type: 'blob' }))) { r.backedUp = Date.now(); save(r); render(); }
+  return z.generateAsync({ type: 'blob' });
 }
+async function backup(r) { flush(); if (await saveFile('BACKUP ' + fname(r) + '.zip', await backupBlob(r))) { r.backedUp = Date.now(); save(r); render(); } }
+// Daily backup (called from the main menu): every report not yet sent, or changed in the last 7 days
+window.__routineDaily = async () => {
+  flush(); const out = [], week = Date.now() - 7 * 864e5;
+  for (const r of reps()) {
+    if (r.sent && (r.updated || r.created) < week) continue;
+    const f = fname(r) || r.id;
+    if (!Object.keys(CORE.checkForm(r)).length && !Object.keys(CORE.checkSign(r)).length) out.push({ name: f + '.docx', blob: await wordBlob(r) });
+    out.push({ name: 'BACKUP ' + f + '.zip', blob: await backupBlob(r) });
+  }
+  return out;
+};
 async function restore(file) {
   const z = await JSZip.loadAsync(file), f = z.file('report.json'); if (!f) throw new Error('Not a backup file');
   const j = JSON.parse(await f.async('string')); if (j.app !== 'msgc-ppm-routine') throw new Error('Backup is for a different checklist');
@@ -2378,616 +2418,6 @@ let rz, lastW = innerWidth; addEventListener('resize', () => { clearTimeout(rz);
 
 window.__routineShow = () => { try { LANG = localStorage.getItem('msgc-lang') || LANG; } catch {} S.view = 'home'; render(); scrollTo(0, 0); };
 (async () => { applyLang(); await openDB(); await loadAll(); await askPersist(); render(); })();
-})();
-
-})();</script>
-<script>(() => {
-// ===== Routine Inspection form (from Maintenance_Visit_Report.docx). scope: which switch can force the item to N/A =====
-// [id, scope, English, Arabic, English description, Arabic description, type]
-const SECTIONS = [
-  { id: 'ff', en: 'Fire Fighting System', ar: 'أجهزة نظام الاطفاء', items: [
-    ['1', 'pump', 'Water tank, is it full or enough?', 'خزان الحريق ممتلئ', 'Check the tank level gauge or open the hatch; tank full or at its normal level.', 'افحص مؤشر مستوى الخزان أو افتح الفتحة؛ الخزان ممتلئ أو عند مستواه الطبيعي.'],
-    ['2', 'pump', 'Pump key available & working properly', 'مفاتيح المضخة موجودة وتعمل بحالة جيدة', 'Selector and start keys on the pump controllers are present and turn freely.', 'مفاتيح الاختيار والتشغيل في لوحات المضخات موجودة وتتحرك بسهولة.'],
-    ['3', 'pump', 'Pump cable connection in good condition', 'تأكد من سلامة التوصيلات الكهربائية للوحة المضخات', 'Power off: cables and terminals in the pump panel tight, no burn marks or damage.', 'بعد فصل الكهرباء: الكابلات والأطراف في لوحة المضخات محكمة ولا توجد آثار احتراق أو تلف.'],
-    ['4', 'pump', 'Test the contactors', 'افحص الكونتاكتور', 'Start each pump; the contactor pulls in cleanly, no chattering or burning smell.', 'شغّل كل مضخة؛ الكونتاكتور يعمل بشكل سليم بدون طقطقة أو رائحة احتراق.'],
-    ['5', 'pump', 'Test the on/off keys', 'شغل المفاتيح يدويا', 'Start and stop each pump by hand from its panel.', 'شغّل وأوقف كل مضخة يدوياً من لوحتها.'],
-    ['6', 'pump', 'Check the water seal condition', 'افحص الصوفة المانعة للتسريب', 'Seal / gland at the pump shaft: a slight drip is normal, no spraying.', 'حشوة عمود المضخة: تنقيط خفيف طبيعي، ولا يوجد رش.'],
-    ['7', 'pump', 'Test the foot valve', 'افحص الشفاط المانع للارتداد', 'The pump stays primed after stopping; the suction line does not lose water.', 'المضخة تبقى ممتلئة بالماء بعد الإيقاف ولا يفقد خط السحب الماء.'],
-    ['8', 'pump', 'Suction & discharge valves are fully open', 'محابس السحب والتغذية مفتوحة بشكل كامل', 'Every suction and discharge valve on the pumps is fully open.', 'جميع محابس السحب والطرد على المضخات مفتوحة بالكامل.'],
-    ['9', 'diesel', 'Test the battery charger (diesel pump)', 'افحص شاحن مضخة الديزل', 'Charger switched on, charging lamp lit, no fault showing.', 'الشاحن يعمل ولمبة الشحن مضيئة ولا يوجد عطل.'],
-    ['10', 'diesel', 'Test the battery (diesel pump)', 'بطارية مضخة الديزل مشحونة وصالحة', 'Batteries not swollen or leaking, terminals clean and tight; the engine cranks well.', 'البطاريات غير منتفخة ولا يوجد تسريب، والأطراف نظيفة ومحكمة، والمحرك يدور جيداً.'],
-    ['11', 'diesel', 'Cooling water is full', 'ماء تبريد الراديتر ممتلئ', 'Engine cold: radiator / coolant at the correct level.', 'والمحرك بارد: ماء الرادياتير عند المستوى الصحيح.'],
-    ['12', 'diesel', 'Diesel tank is 2/3 full or more', 'خزان الديزل ممتلئ أكثر من الثلثين', 'Read the tank gauge; at least two-thirds full.', 'اقرأ مؤشر الخزان؛ ممتلئ بنسبة الثلثين على الأقل.'],
-    ['13', 'pump', 'Pressure switch function test', 'البرشرسويتش يعمل بشكل جيد', 'Open the test drain to drop the pressure; the pump starts at its set pressure.', 'افتح محبس الاختبار لخفض الضغط؛ المضخة تبدأ عند الضغط المضبوط.'],
-    ['14', 'pump', 'Main pump in auto mode', 'المضخة الرئيسية تعمل اتوماتيكيا', 'Selector on AUTO; the pump starts by itself when the pressure drops.', 'المفتاح على وضع أوتو؛ المضخة تبدأ تلقائياً عند انخفاض الضغط.'],
-    ['15', 'pump', 'Jockey pump in auto mode', 'المضخة الجوكي تعمل اتوماتيكيا', 'Selector on AUTO; the jockey starts and stops on its own to hold the pressure.', 'المفتاح على وضع أوتو؛ الجوكي يبدأ ويتوقف تلقائياً للحفاظ على الضغط.'],
-    ['16', 'diesel', 'Diesel pump in auto mode', 'المضخة الديزل تعمل اتوماتيكيا', 'Controller on AUTO; the engine starts by itself when the pressure drops.', 'لوحة التحكم على وضع أوتو؛ المحرك يبدأ تلقائياً عند انخفاض الضغط.'],
-    ['17', '', 'Currently the system is pressurized', 'تأكد من أن الشبكة مضغوطة', 'The network gauge shows normal system pressure.', 'عداد الشبكة يظهر ضغط النظام الطبيعي.'],
-    ['18', '', 'Test fire hose cabinet', 'تجربة واختبار الصناديق', 'Open the cabinets, check hose and nozzle, and run water from at least one.', 'افتح الصناديق وافحص الخرطوم والفوهة، وشغّل الماء من صندوق واحد على الأقل.'],
-  ]},
-  { id: 'fa', en: 'Fire Alarm System', ar: 'أجهزة نظام الانذار المبكر', items: [
-    ['1', 'panel', 'Fire alarm model: addressable or conventional', 'نظام الانذار ادرسبل / عادي', 'Select the panel type.', 'اختر نوع اللوحة.', 'model'],
-    ['2', 'alarm', 'Cables are free of damage', 'فحص التمديدات وأسلاك الشبكة', 'Visible cables and conduits intact, not cut, crushed or loose.', 'الكابلات والمواسير الظاهرة سليمة وغير مقطوعة أو مضغوطة أو مرتخية.'],
-    ['3', 'panel', 'Alarm panel connected to electricity', 'لوحة الانذار موصولة بالكهرباء', 'The mains power lamp on the panel is lit.', 'لمبة التغذية الكهربائية على اللوحة مضيئة.'],
-    ['4', 'panel', 'Test the panel fuse', 'فيوزات اللوحة تعمل جيدا', 'Fuses intact; no fuse or power fault showing on the panel.', 'الفيوزات سليمة ولا يوجد عطل فيوز أو تغذية على اللوحة.'],
-    ['5', 'panel', 'Panel cover is good and closed', 'غطاء اللوحة سليم ومغلق بأحكام', 'Cover undamaged, closed and locked.', 'الغطاء سليم ومغلق ومقفل.'],
-    ['6', 'panel', 'Test the battery (panel)', 'بطاريات اللوحة مشحونة وصالحة', 'Batteries not swollen or leaking; no battery fault when the mains is switched off.', 'البطاريات غير منتفخة ولا يوجد تسريب، ولا يظهر عطل بطارية عند فصل التغذية.'],
-    ['7', 'panel', 'Battery charger is OK', 'شاحن البطاريات يعمل جيدا', 'Charging indication normal; no charger fault.', 'مؤشر الشحن طبيعي ولا يوجد عطل في الشاحن.'],
-    ['8', 'alarm', 'Alarm bell is working', 'الأجراس تعمل بحالة جيدة', 'Activate the alarm; bells and sounders are heard.', 'فعّل الإنذار؛ الأجراس والصفارات مسموعة.'],
-    ['9', 'alarm', 'Break glass is working', 'الكواسر تعمل بحالة جيدة', 'Operate a call point with the test key; the panel goes into alarm.', 'شغّل كاسر زجاج بمفتاح الاختبار؛ اللوحة تدخل في وضع الإنذار.'],
-    ['10', 'alarm', 'Detector is working', 'الكواشف تعمل بحالة جيدة', 'Test detectors with test smoke / heat; the panel shows an alarm.', 'اختبر الكواشف بدخان أو حرارة الاختبار؛ اللوحة تظهر إنذاراً.'],
-  ]},
-].map(s => ({ ...s, items: s.items.map(r => ({ n: r[0], scope: r[1], en: r[2], ar: r[3], den: r[4], dar: r[5], type: r[6] || 'mark', key: s.id + r[0] })) }));
-
-// Scope switches. Each option lists which item scopes it forces to N/A, and the remark printed for them.
-const SCOPES = [
-  { id: 'pumps', en: 'Fire pumps', ar: 'مضخات الحريق', options: [
-    { v: 'in', en: 'In MSGC scope', ar: 'ضمن نطاق MSGC' },
-    { v: 'owner', en: 'Building / mall owned', ar: 'ملك المبنى / المول', na: ['pump', 'diesel'], remark: 'Not in MSGC scope - fire pumps owned by the building / mall.', short: 'Not in scope - building / mall owned' },
-    { v: 'none', en: 'No fire pumps at site', ar: 'لا توجد مضخات', na: ['pump', 'diesel'], remark: 'No fire pumps at this site.', short: 'No fire pumps at site' },
-  ]},
-  { id: 'diesel', en: 'Diesel pump', ar: 'مضخة الديزل', when: s => s.pumps === 'in', options: [
-    { v: 'yes', en: 'Installed', ar: 'موجودة' },
-    { v: 'no', en: 'Not installed', ar: 'غير موجودة', na: ['diesel'], remark: 'No diesel pump at this site.', short: 'No diesel pump at site' },
-  ]},
-  { id: 'panel', en: 'Fire alarm panel', ar: 'لوحة الإنذار', options: [
-    { v: 'in', en: 'In MSGC scope', ar: 'ضمن نطاق MSGC' },
-    { v: 'owner', en: 'Building / mall owned', ar: 'ملك المبنى / المول', na: ['panel'], remark: 'Not in MSGC scope - fire alarm panel owned by the building / mall.', short: 'Not in scope - building / mall owned' },
-    { v: 'none', en: 'No fire alarm system', ar: 'لا يوجد نظام إنذار', na: ['panel', 'alarm'], remark: 'No fire alarm system at this site.', short: 'No fire alarm system at site' },
-  ]},
-];
-
-const STATUS = [
-  { v: 'ok', en: 'System OK, No Comments', ar: 'الموقع جيد ولا يوجد ملاحظات' },
-  { v: 'customer', en: 'Customer will solve the issue', ar: 'المشكلة عند العميل' },
-  { v: 'closed', en: 'Site is Closed', ar: 'الموقع مغلق' },
-  { v: 'absent', en: 'Responsible is not available', ar: 'المسئول غير موجود' },
-  { v: 'quote', en: 'To Prepare Quotation', ar: 'لعروض الأسعار' },
-  { v: 'invoice', en: 'To be Invoiced', ar: 'للفواتير' },
-];
-
-const MODELS = [{ v: 'Addressable', ar: 'ادرسبل' }, { v: 'Conventional', ar: 'عادي' }];
-
-// Which item keys a set of scope answers forces to N/A -> {key: remark}
-function forcedNA(scope) {
-  const out = {};
-  for (const sc of SCOPES) {
-    if (sc.when && !sc.when(scope)) continue;
-    const opt = sc.options.find(o => o.v === scope[sc.id]); if (!opt || !opt.na) continue;
-    for (const s of SECTIONS) for (const it of s.items) if (opt.na.includes(it.scope) && !out[it.key]) out[it.key] = opt.short;
-  }
-  return out;
-}
-if (typeof module !== 'undefined') module.exports = { SECTIONS, SCOPES, STATUS, MODELS, forcedNA };
-
-// ===== Checks, notes and the Word report (no DOM; runs in the browser and in Node tests) =====
-const CORE = (() => {
-  const EN = {
-    req: f => `${f} is required`,
-    scope: f => `Answer: ${f}`,
-    choose: () => 'Choose YES, NO or N/A',
-    model: () => 'Choose addressable or conventional',
-    remark: m => `A remark is required for ${m}`,
-    photo: () => 'At least one photo is required for NO',
-    status: () => 'Tick at least one site status',
-    okNo: () => '"System OK, No Comments" cannot be ticked while an item is marked NO',
-    notes: () => 'Notes say there are no problems, but an item is marked NO',
-    tsig: () => 'Technician name and signature are required',
-    csig: () => 'Client name and signature are required (or tick "Responsible is not available")',
-  };
-  const NOPROB = /free of (any )?(problems|faults|defects)|work(s|ing)? properly|no (problems|issues|defects|faults|comments)|good condition/i;
-  const visibleScopes = scope => SCOPES.filter(sc => !sc.when || sc.when(scope));
-  // Effective result of an item, with scope-forced N/A applied
-  function eff(rep, it, forced) {
-    forced = forced || forcedNA(rep.scope);
-    if (forced[it.key]) return { mark: 'NA', remark: forced[it.key], forced: true };
-    return rep.items[it.key] || {};
-  }
-  // Errors that block signing. Keys: 'info.<field>', 'scope.<id>', item key, 'status', 'notes'
-  function checkForm(rep, M) {
-    M = M || EN; const e = {}, F = forcedNA(rep.scope);
-    for (const [f, label] of [['reportNo', 'Report No.'], ['client', 'Client'], ['site', 'Site'], ['technician', 'Technician']]) if (!String(rep.info[f] || '').trim()) e['info.' + f] = M.req(label);
-    for (const sc of visibleScopes(rep.scope)) if (!rep.scope[sc.id]) e['scope.' + sc.id] = M.scope(sc.en);
-    let anyNo = false;
-    for (const s of SECTIONS) for (const it of s.items) {
-      const r = eff(rep, it, F);
-      if (r.forced) continue;
-      if (it.type === 'model') { if (r.mark === 'NA') { if (!(r.remark || '').trim()) e[it.key] = M.remark('N/A'); } else if (!r.model) e[it.key] = M.model(); continue; }
-      if (!r.mark) { e[it.key] = M.choose(); continue; }
-      if (r.mark === 'NO') anyNo = true;
-      if (r.mark !== 'YES' && !(r.remark || '').trim()) { e[it.key] = M.remark(r.mark === 'NA' ? 'N/A' : 'NO'); continue; }
-      if (r.mark === 'NO' && !(r.photos || []).length) e[it.key] = M.photo();
-    }
-    if (!rep.status.length) e.status = M.status();
-    else if (anyNo && rep.status.includes('ok')) e.status = M.okNo();
-    if (anyNo && NOPROB.test(rep.notes || '')) e.notes = M.notes();
-    return e;
-  }
-  function checkSign(rep, M) {
-    M = M || EN; const e = {};
-    const t = rep.sig.tech || {}, c = rep.sig.client || {};
-    if (!(t.name || '').trim() || !t.img) e['sig.tech'] = M.tsig();
-    if (!rep.status.includes('absent') && (!(c.name || '').trim() || !c.img)) e['sig.client'] = M.csig();
-    return e;
-  }
-  const sentence = s => { s = String(s || '').trim(); return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; };
-  // Photos numbered in form order, and the notes lines printed on the report
-  function plan(rep) {
-    const F = forcedNA(rep.scope), photos = [], refs = {}, lines = [];
-    for (const s of SECTIONS) for (const it of s.items) {
-      const r = eff(rep, it, F);
-      if (r.forced) continue;
-      for (const id of (r.photos || [])) { photos.push({ id, caption: `${s.en} item ${it.n} - ${sentence(r.remark) || it.en}` }); (refs[it.key] ||= []).push(photos.length); }
-      if (r.mark === 'NO') lines.push(`${s.en}, item ${it.n} - ${it.en}: ${sentence(r.remark).replace(/[.\s]+$/, '')}${refs[it.key] ? ` (Pic ${refs[it.key].join(', ')})` : ''}.`);
-    }
-    if (!lines.length) lines.push('All applicable items were inspected and found in good condition.');
-    String(rep.notes || '').split('\n').map(x => x.trim()).filter(Boolean).forEach(x => lines.push(sentence(x)));
-    return { photos, refs, lines: lines.map((x, i) => `${i + 1}- ${x}`), forced: F };
-  }
-  return { EN, eff, checkForm, checkSign, plan, visibleScopes, sentence };
-})();
-
-const DOCX = (() => {
-  const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
-  const G = 'D9D9D9', H = 'BFBFBF', RED = 'C00000', EMU = 635;
-  const isAr = t => /[؀-ۿ]/.test(t);
-  const run = (t, o = {}) => `<w:r><w:rPr>${o.font ? `<w:rFonts w:ascii="${o.font}" w:hAnsi="${o.font}" w:cs="${o.font}"/>` : ''}${o.b ? '<w:b/><w:bCs/>' : ''}${o.color ? `<w:color w:val="${o.color}"/>` : ''}<w:sz w:val="${o.sz || 18}"/><w:szCs w:val="${o.sz || 18}"/>${isAr(t) ? '<w:rtl/>' : ''}</w:rPr><w:t xml:space="preserve">${esc(t)}</w:t></w:r>`;
-  const para = (inner, o = {}) => `<w:p><w:pPr>${o.keep ? '<w:keepNext/>' : ''}<w:spacing w:before="${o.before || 0}" w:after="${o.after ?? 0}"/><w:jc w:val="${o.jc || 'left'}"/></w:pPr>${inner}</w:p>`;
-  const p = (t, o = {}) => para(run(t, o), o);
-  const pa = (t, o = {}) => p(t, { jc: 'right', ...o });   // Arabic line, right aligned
-  const gap = (h = 4) => `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="${h * 20}" w:lineRule="exact"/></w:pPr><w:r><w:rPr><w:sz w:val="2"/></w:rPr></w:r></w:p>`;
-  const tc = (c, w, o = {}) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${o.span ? `<w:gridSpan w:val="${o.span}"/>` : ''}${o.fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${o.fill}"/>` : ''}<w:vAlign w:val="${o.va || 'center'}"/></w:tcPr>${c || '<w:p/>'}</w:tc>`;
-  const tr = (cells, o = {}) => `<w:tr><w:trPr><w:cantSplit/>${o.h ? `<w:trHeight w:val="${o.h}" w:hRule="atLeast"/>` : ''}${o.header ? '<w:tblHeader/>' : ''}</w:trPr>${cells.join('')}</w:tr>`;
-  const tbl = (widths, rows, o = {}) => {
-    const b = o.noBorder ? 'nil' : 'single';
-    const bd = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(s => `<w:${s} w:val="${b}" w:sz="6" w:space="0" w:color="000000"/>`).join('');
-    return `<w:tbl><w:tblPr><w:tblW w:w="${widths.reduce((a, c) => a + c, 0)}" w:type="dxa"/><w:tblBorders>${bd}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="20" w:type="dxa"/><w:left w:w="60" w:type="dxa"/><w:bottom w:w="20" w:type="dxa"/><w:right w:w="60" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${widths.map(w => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>${rows.join('')}</w:tbl>`;
-  };
-  let drawId = 100;
-  const img = (rid, cx, cy) => { const id = ++drawId; return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${id}" name="Picture ${id}"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${id}" name="img${id}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`; };
-  const fit = (w, h, maxCx, maxCy) => { let cx = maxCx, cy = Math.round(maxCx * h / w); if (cy > maxCy) { cy = maxCy; cx = Math.round(maxCy * w / h); } return [cx, cy]; };
-  const TICK = (on) => on ? p('✔', { b: true, sz: 17, jc: 'center', font: 'Segoe UI Symbol' }) : '';
-  const BOX = (on) => run(on ? '☒ ' : '☐ ', { sz: 22, font: 'Segoe UI Symbol' });
-
-  // d = {rep, plan, photos:[{bytes,w,h,caption}], sigs:{tech:{bytes,w,h}, client:{...}}, brand, outType}
-  async function build(JSZipLib, d) {
-    const { rep, plan, photos, sigs, brand } = d;
-    const W = 10466, rels = [], media = [];
-    const addMedia = (name, bytes) => { const rid = 'rId' + name.replace(/\W/g, ''); rels.push(`<Relationship Id="${rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${name}"/>`); media.push([`word/media/${name}`, bytes]); return rid; };
-    let body = '';
-    body += p('تقرير فحص وتشغيل لأنظمة ومعدات السلامة', { b: true, sz: 24, jc: 'center' });
-    body += p('Routine Inspection Fire Alarm & Fire Fighting Systems', { b: true, sz: 22, jc: 'center', after: 60 });
-
-    const c4 = [1900, 3333, 1900, 3333];
-    const lab = (en, ar) => tc(para(run(en, { b: true, sz: 17 })) + pa(ar, { b: true, sz: 17 }), 0, { fill: G });
-    const L = (en, ar, w) => tc(para(run(en + ' / ', { b: true, sz: 17 }) + run(ar, { b: true, sz: 17 })), w, { fill: G });
-    const V = (t, w, o = {}) => tc(p(t, { sz: 19, b: true, jc: isAr(t) ? 'right' : 'left', ...o }), w, o);
-    const scopeTxt = CORE.visibleScopes(rep.scope).map(sc => { const o = sc.options.find(x => x.v === rep.scope[sc.id]); return `${sc.en}: ${o ? o.en : '-'}`; }).join('   |   ');
-    const scopeNotes = CORE.visibleScopes(rep.scope).map(sc => (sc.options.find(x => x.v === rep.scope[sc.id]) || {}).remark).filter(Boolean);
-    body += tbl(c4, [
-      tr([L('Date', 'التاريخ', c4[0]), V(rep.info.date, c4[1]), L('Report No.', 'رقم الكشفية', c4[2]), V(rep.info.reportNo, c4[3])]),
-      tr([L('Client', 'العميل', c4[0]), V(rep.info.client, c4[1]), L('Site', 'الموقع', c4[2]), V(rep.info.site, c4[3])]),
-      tr([L('Scope', 'النطاق', c4[0]), tc(p(scopeTxt, { sz: 16, b: true }) + scopeNotes.map(x => p(x, { sz: 15, color: '595959' })).join(''), c4[1] + c4[2] + c4[3], { span: 3 })]),
-    ]);
-
-    const cw = [420, 3330, 2700, 560, 560, 560]; cw.push(W - cw.reduce((a, b) => a + b, 0));
-    for (const s of SECTIONS) {
-      const rows = [
-        tr([tc(para(run(s.en, { b: true, sz: 19 })), cw[0] + cw[1], { span: 2, fill: H }), tc(pa(s.ar, { b: true, sz: 19 }), cw[2], { fill: H }),
-          ...['YES', 'NO', 'N/A'].map((x, i) => tc(p(x, { b: true, sz: 16, jc: 'center' }), cw[3 + i], { fill: H })), tc(p('Remarks / الملاحظات', { b: true, sz: 16, jc: 'center' }), cw[6], { fill: H })], { header: true }),
-      ];
-      for (const it of s.items) {
-        const r = CORE.eff(rep, it, plan.forced), refs = plan.refs[it.key];
-        const rem = [CORE.sentence(r.remark), refs ? `(Pic ${refs.join(', ')})` : ''].filter(Boolean).join(' ');
-        const marks = it.type === 'model' && r.mark !== 'NA'
-          ? [tc(p(r.model ? `${r.model} / ${(MODELS.find(m => m.v === r.model) || {}).ar || ''}` : '', { b: true, sz: 16, jc: 'center' }), cw[3] + cw[4] + cw[5], { span: 3 })]
-          : ['YES', 'NO', 'NA'].map((m, i) => tc(r.mark === m ? (m === 'NO' ? p('✖', { b: true, sz: 17, jc: 'center', color: RED, font: 'Segoe UI Symbol' }) : TICK(true)) : '', cw[3 + i]));
-        rows.push(tr([tc(p(it.n, { b: true, sz: 15, jc: 'center' }), cw[0]), tc(p(it.en, { sz: 15 }), cw[1]), tc(pa(it.ar, { sz: 16 }), cw[2]), ...marks, tc(p(rem, { sz: 14, color: r.mark === 'NO' ? RED : r.forced ? '595959' : undefined }), cw[6])], { h: 240 }));
-      }
-      body += gap(6) + tbl(cw, rows);
-    }
-
-    // Site status
-    const st = rep.status, w3 = Math.floor(W / 3), sw = [w3, w3, W - 2 * w3];
-    const sCell = (s, i) => tc(para(BOX(st.includes(s.v)) + run(s.en, { sz: 16, b: st.includes(s.v) })) + pa(s.ar, { sz: 15 }), sw[i]);
-    const srows = [tr([tc(para(run('Site Status', { b: true, sz: 18 })), sw[0], { fill: H }), tc('', sw[1], { fill: H }), tc(pa('حالة الموقع', { b: true, sz: 18 }), sw[2], { fill: H })])];
-    for (let i = 0; i < STATUS.length; i += 3) srows.push(tr([0, 1, 2].map(j => STATUS[i + j] ? sCell(STATUS[i + j], j) : tc('', sw[j]))));
-    body += gap(6) + tbl(sw, srows);
-
-    // Notes
-    body += gap(6) + tbl([W / 2, W / 2], [
-      tr([tc(para(run('Notes', { b: true, sz: 19 })), W / 2, { fill: H }), tc(pa('الملاحظات', { b: true, sz: 19 }), W / 2, { fill: H })]),
-      tr([tc(plan.lines.map(l => p(l, { b: true, sz: 16, color: RED, after: 30, jc: isAr(l) ? 'right' : 'left' })).join(''), W, { span: 2, va: 'top' })], { h: 380 }),
-    ]);
-
-    // Signatures
-    const gw = [1900, 3000]; gw.push(W - gw[0] - gw[1]);
-    const sigCell = (s, who) => {
-      if (s) { const rid = addMedia(`sig_${who}.png`, s.bytes); const [cx, cy] = fit(s.w, s.h, Math.round((gw[2] - 300) * EMU), 380000); return tc(para(img(rid, cx, cy), { jc: 'center' }) + (s.at ? p(`Signed ${s.at}`, { sz: 12, color: '808080', jc: 'center' }) : ''), gw[2]); }
-      return tc(p(who === 'client' && rep.status.includes('absent') ? 'Responsible is not available / المسئول غير موجود' : '', { sz: 16, jc: 'center', color: '595959' }), gw[2]);
-    };
-    const T = rep.sig.tech || {}, C = rep.sig.client || {};
-    body += gap(6) + tbl(gw, [
-      tr([tc(p('', { sz: 2 }), gw[0], { fill: G }), tc(para(run('Name / ', { b: true, sz: 17 }) + run('الاسم', { b: true, sz: 17 }), { jc: 'center' }), gw[1], { fill: G }), tc(para(run('Signature / ', { b: true, sz: 17 }) + run('التوقيع', { b: true, sz: 17 }), { jc: 'center' }), gw[2], { fill: G })]),
-      tr([L('Inspector', 'الفني', gw[0]), V(T.name || '', gw[1], { jc: 'center' }), sigCell(sigs.tech, 'tech')], { h: 560 }),
-      tr([L('Client', 'العميل', gw[0]), V(C.name || '', gw[1], { jc: 'center' }), sigCell(sigs.client, 'client')], { h: 560 }),
-    ]);
-
-    // Photos
-    if (photos.length) {
-      const colW = W / 2;
-      const cells = photos.map((ph, i) => { const rid = addMedia(`photo${i + 1}.jpg`, ph.bytes); const [cx, cy] = fit(ph.w, ph.h, Math.round((colW - 300) * EMU), 2500000); return tc(para(img(rid, cx, cy), { jc: 'center', before: 60, after: 40 }) + p(`PIC ${i + 1}: ${ph.caption}`, { b: true, sz: 16, jc: 'center', after: 60 }), colW); });
-      const prow = []; for (let i = 0; i < cells.length; i += 2) prow.push(tr([cells[i], cells[i + 1] || tc('', colW)]));
-      body += `<w:p><w:pPr><w:pageBreakBefore/><w:spacing w:before="0" w:after="80"/></w:pPr>${run('PHOTOGRAPHS / الصور', { b: true, sz: 20 })}</w:p>` + tbl([colW, colW], prow);
-    }
-    body += p(`Generated by the MSGC PPM app - report ${rep.id}`, { sz: 12, color: '808080', before: 80 });
-
-    const hdr = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr ${NS}>${para(img('rIdLogo', ...fit(brand.logo.w, brand.logo.h, 1500000, 480000)), { jc: 'right' })}</w:hdr>`;
-    const ftr = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr ${NS}>${para(img('rIdFootImg', ...fit(brand.footer.w, brand.footer.h, Math.round(W * EMU), 2000000)), { jc: 'center' })}</w:ftr>`;
-    const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${NS}><w:body>${body}<w:sectPr><w:headerReference w:type="default" r:id="rIdHeader"/><w:footerReference w:type="default" r:id="rIdFooter"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1000" w:right="720" w:bottom="1080" w:left="720" w:header="300" w:footer="200" w:gutter="0"/></w:sectPr></w:body></w:document>`;
-    const zip = new JSZipLib();
-    zip.file('[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>`);
-    zip.file('_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`);
-    zip.file('word/_rels/document.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rIdHeader" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/><Relationship Id="rIdFooter" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>${rels.join('')}</Relationships>`);
-    zip.file('word/_rels/header1.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdLogo" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/logo.jpg"/></Relationships>`);
-    zip.file('word/_rels/footer1.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdFootImg" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/footer.jpg"/></Relationships>`);
-    zip.file('word/styles.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:sz w:val="18"/><w:szCs w:val="18"/></w:rPr></w:rPrDefault></w:docDefaults></w:styles>`);
-    zip.file('word/document.xml', doc); zip.file('word/header1.xml', hdr); zip.file('word/footer1.xml', ftr);
-    zip.file('word/media/logo.jpg', brand.logo.bytes); zip.file('word/media/footer.jpg', brand.footer.bytes);
-    for (const [path, bytes] of media) zip.file(path, bytes);
-    return zip.generateAsync({ type: d.outType || 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
-  }
-  return { build };
-})();
-if (typeof module !== 'undefined') module.exports = { CORE, DOCX };
-
-(() => {
-const $ = (s, el = document) => el.querySelector(s);
-const app = $('#rapp');
-const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const b64bytes = b => { const s = atob(b); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
-const BRAND = { logo: { ...ASSETS.logo, bytes: b64bytes(ASSETS.logo.b64) }, footer: { ...ASSETS.footer, bytes: b64bytes(ASSETS.footer.b64) } };
-const pad2 = n => String(n).padStart(2, '0');
-const today = () => { const d = new Date(); return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()}`; };
-const stamp = () => { const d = new Date(); return `${today()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
-
-// ---------- language ----------
-const AR = {
-  'Routine Inspection': 'تقرير الفحص الدوري', 'DEMO': 'تجريبي', 'General checklist': 'قائمة الفحص العامة', 'New report': 'تقرير جديد', 'Reports on this device': 'التقارير على هذا الجهاز', 'Open': 'فتح',
-  'Sent to office': 'أُرسل للمكتب', 'Not sent yet': 'لم يُرسل بعد', 'Signed': 'موقّع', 'Not signed': 'غير موقّع', 'Restore a report': 'استرجاع تقرير', 'Load backup file': 'تحميل ملف النسخة الاحتياطية',
-  'Load a backup file sent from another device.': 'حمّل ملف نسخة احتياطية مرسل من جهاز آخر.',
-  'Visit details': 'بيانات الزيارة', 'Date': 'التاريخ', 'Report No.': 'رقم الكشفية', 'Client': 'العميل', 'Site': 'الموقع', 'Technician': 'الفني', 'set automatically': 'يُحدد تلقائياً',
-  'e.g. 1045': 'مثال: 1045', 'Client name': 'اسم العميل', 'Site / branch / location': 'الموقع / الفرع', 'Name': 'الاسم',
-  'Scope at this site': 'النطاق في هذا الموقع', 'Items that are not in MSGC scope are marked N/A automatically.': 'البنود غير المشمولة في نطاق MSGC تُسجل "لا ينطبق" تلقائياً.',
-  'Fire pumps': 'مضخات الحريق', 'Diesel pump': 'مضخة الديزل', 'Fire alarm panel': 'لوحة الإنذار',
-  'In MSGC scope': 'ضمن نطاق MSGC', 'Building / mall owned': 'ملك المبنى / المول', 'No fire pumps at site': 'لا توجد مضخات', 'Installed': 'موجودة', 'Not installed': 'غير موجودة', 'No fire alarm system': 'لا يوجد نظام إنذار',
-  'set by scope': 'محدد حسب النطاق', 'Set by scope. Change the scope above to edit this item.': 'محدد حسب النطاق. غيّر النطاق في الأعلى لتعديل هذا البند.',
-  'YES': 'نعم', 'NO': 'لا', 'N/A': 'لا ينطبق', 'Addressable': 'ادرسبل', 'Conventional': 'عادي',
-  'What is wrong? (required)': 'ما المشكلة؟ (إلزامي)', 'Why? (required)': 'لماذا؟ (إلزامي)', 'Remark (optional)': 'ملاحظة (اختياري)', '+ remark / photo': '+ ملاحظة / صورة',
-  'Camera': 'الكاميرا', 'Gallery': 'المعرض', 'photo required': 'الصورة إلزامية', 'Remove photo': 'حذف الصورة',
-  'Site Status': 'حالة الموقع', 'Notes': 'الملاحظات', '(optional, one per line)': '(اختياري، ملاحظة في كل سطر)', 'Anything else the client should know': 'أي ملاحظات أخرى يجب أن يعرفها العميل',
-  'Notes printed on the report': 'الملاحظات التي ستُطبع في التقرير', '(written from the marks)': '(تُكتب من العلامات)',
-  'Signatures': 'التوقيعات', 'Complete the checklist before signing': 'أكمل قائمة الفحص قبل التوقيع', 'Show what is missing': 'عرض البنود الناقصة', 'still need attention': 'بنود تحتاج استكمال',
-  'Summary for the client': 'ملخص للعميل', 'items OK': 'بند سليم', 'items NO': 'بند غير سليم', 'items N/A': 'بند لا ينطبق',
-  'Inspector': 'الفني', 'sign with finger or pen': 'وقّع بالإصبع أو القلم', 'Clear': 'مسح', 'Confirm signature': 'تأكيد التوقيع', 'Sign again': 'إعادة التوقيع',
-  'Enter the name first': 'أدخل الاسم أولاً', 'Sign in the box first': 'وقّع داخل المربع أولاً',
-  'Client representative is not available — the report will say so.': 'ممثل العميل غير موجود — سيُذكر ذلك في التقرير.',
-  'Signed — the report is locked.': 'تم التوقيع — التقرير مقفل.', 'Edit report (removes the signatures)': 'تعديل التقرير (يحذف التوقيعات)', 'Tap again to confirm — both signatures will be removed': 'اضغط مرة أخرى للتأكيد — سيتم حذف التوقيعين',
-  'The report is signed and locked. Edit it from the Signatures section.': 'التقرير موقّع ومقفل. يمكن تعديله من قسم التوقيعات.',
-  'Report': 'التقرير', 'Word report': 'تقرير Word', 'Backup file': 'ملف النسخة الاحتياطية', 'Mark as sent': 'تحديد كمُرسل', 'Marked as sent': 'تم تحديده كمُرسل',
-  'The Word report is available once the checklist is complete and signed.': 'تقرير Word متاح بعد إكمال قائمة الفحص والتوقيع.',
-  'Send the Word report and the backup file to the office before leaving site.': 'أرسل تقرير Word وملف النسخة الاحتياطية إلى المكتب قبل مغادرة الموقع.',
-  'Building report…': 'جارٍ إعداد التقرير…', 'Building backup…': 'جارٍ إعداد النسخة الاحتياطية…', 'Failed: ': 'فشل: ', 'Could not save: ': 'تعذر الحفظ: ', 'Could not load: ': 'تعذر التحميل: ', 'Could not read that image': 'تعذرت قراءة الصورة', 'Report restored from backup': 'تم استرجاع التقرير',
-  'Saved on this device as you go.': 'يتم الحفظ على هذا الجهاز أولاً بأول.', 'Nothing is being saved in this view.': 'لا يتم حفظ أي شيء في هذا العرض.', 'Photos and signatures are not being saved in this browser.': 'الصور والتوقيعات لا تُحفظ في هذا المتصفح.',
-  'Open the file in Chrome (Android) or Safari (iPhone), and send the backup file before leaving.': 'افتح الملف في Chrome (أندرويد) أو Safari (آيفون)، وأرسل النسخة الاحتياطية قبل المغادرة.',
-  'Mark the rest YES': 'تحديد الباقي نعم', 'Remaining items marked YES': 'تم تحديد البنود المتبقية: نعم',
-  'Remarks and notes are printed in the report exactly as typed; write them in English where possible.': 'الملاحظات تُطبع في التقرير كما كُتبت؛ اكتبها بالإنجليزية قدر الإمكان.',
-  'Not working': 'لا يعمل', 'Damaged': 'تالف', 'Missing': 'مفقود', 'Leaking': 'يوجد تسريب', 'Low level': 'المستوى منخفض', 'Not connected': 'غير موصل', 'Needs replacement': 'يحتاج استبدال',
-  'Not accessible': 'لا يمكن الوصول', 'Site closed': 'الموقع مغلق',
-};
-let LANG = 'en'; try { LANG = localStorage.getItem('msgc-lang') || 'en'; } catch {}
-const isAr = () => LANG === 'ar';
-const t = s => (isAr() && AR[s]) || s;
-const L2 = o => isAr() ? o.ar : o.en;           // object with en / ar
-const applyLang = () => { document.documentElement.lang = LANG; document.documentElement.dir = isAr() ? 'rtl' : 'ltr'; };
-const M_AR = {
-  req: f => `${t(f)}: مطلوب`, scope: f => `حدد: ${t(f)}`, choose: () => 'اختر نعم أو لا أو لا ينطبق', model: () => 'اختر ادرسبل أو عادي',
-  remark: m => `الملاحظة إلزامية عند اختيار "${t(m)}"`, photo: () => 'صورة واحدة على الأقل إلزامية عند اختيار "لا"', status: () => 'اختر حالة واحدة على الأقل للموقع',
-  okNo: () => 'لا يمكن اختيار "الموقع جيد ولا يوجد ملاحظات" مع وجود بند "لا"', notes: () => 'الملاحظات تذكر عدم وجود مشاكل، لكن يوجد بند "لا"',
-  tsig: () => 'اسم الفني وتوقيعه مطلوبان', csig: () => 'اسم العميل وتوقيعه مطلوبان (أو اختر "المسئول غير موجود")',
-};
-const M = () => isAr() ? M_AR : CORE.EN;
-
-// ---------- storage ----------
-const mem = { reps: {}, photos: {} };
-let idb = null, mode = 'mem';
-function openDB() {
-  return new Promise(res => {
-    let done = false; const fin = () => { if (!done) { done = true; res(); } }; setTimeout(fin, 3000);
-    try {
-      const r = indexedDB.open('msgc-ppm-routine', 1);
-      r.onupgradeneeded = () => { r.result.createObjectStore('reports', { keyPath: 'id' }); r.result.createObjectStore('photos', { keyPath: 'id' }); };
-      r.onsuccess = () => { idb = r.result; mode = 'idb'; fin(); }; r.onerror = fin; r.onblocked = fin;
-    } catch { fin(); }
-  });
-}
-const idbAll = store => new Promise(res => { try { const q = idb.transaction(store).objectStore(store).getAll(); q.onsuccess = () => res(q.result || []); q.onerror = () => res([]); } catch { res([]); } });
-async function loadAll() {
-  if (idb) { for (const r of await idbAll('reports')) mem.reps[r.id] = r; for (const p of await idbAll('photos')) mem.photos[p.id] = p; }
-  else { try { localStorage.setItem('msgc-t', '1'); localStorage.removeItem('msgc-t'); mode = 'ls'; const raw = localStorage.getItem('msgc-ppm-routine'); if (raw) Object.assign(mem.reps, JSON.parse(raw)); } catch { mode = 'mem'; } }
-  for (const r of Object.values(mem.reps)) for (const it of Object.values(r.items || {})) if (it.photos) it.photos = it.photos.filter(id => mem.photos[id]);
-}
-let saveT = null; const dirty = new Set();
-function save(r) { r.updated = Date.now(); mem.reps[r.id] = r; dirty.add(r.id); clearTimeout(saveT); saveT = setTimeout(flush, 250); }
-function flush() {
-  clearTimeout(saveT);
-  try {
-    if (mode === 'idb') { const st = idb.transaction('reports', 'readwrite').objectStore('reports'); for (const id of dirty) if (mem.reps[id]) st.put(mem.reps[id]); }
-    else if (mode === 'ls') localStorage.setItem('msgc-ppm-routine', JSON.stringify(mem.reps));
-  } catch (e) { console.error(e); }
-  dirty.clear();
-}
-function savePhoto(p) { mem.photos[p.id] = p; if (mode === 'idb') try { idb.transaction('photos', 'readwrite').objectStore('photos').put(p); } catch (e) { console.error(e); } }
-addEventListener('pagehide', flush); document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
-let persisted = null;
-async function askPersist() { try { if (navigator.storage && navigator.storage.persist) persisted = await navigator.storage.persist(); } catch {} }
-
-// ---------- files ----------
-let dlNs;
-async function saveFile(filename, blob) {
-  try { const file = new File([blob], filename, { type: blob.type || 'application/octet-stream' }); if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: filename }); return true; } }
-  catch (e) { if (e && e.name === 'AbortError') return false; }
-  try { if (window.claude && typeof window.claude.use === 'function') { if (dlNs === undefined) dlNs = await window.claude.use('downloads'); if (dlNs) { await dlNs.save({ filename, data: blob }); return true; } } }
-  catch (e) { if (e && e.code === 'declined') return false; if (e && e.code) { toast(t('Could not save: ') + e.code); return false; } }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 8000); return true;
-}
-function compress(file) {
-  return new Promise((res, rej) => {
-    const img = new Image();
-    img.onload = () => { const s = Math.min(1, 1280 / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); res({ id: 'P' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), data: c.toDataURL('image/jpeg', 0.75), w: c.width, h: c.height }); URL.revokeObjectURL(img.src); };
-    img.onerror = rej; img.src = URL.createObjectURL(file);
-  });
-}
-const dataBytes = d => b64bytes(d.split(',')[1]);
-function toast(msg, ms = 2800) { document.querySelectorAll('.toast').forEach(x => x.remove()); const el = document.createElement('div'); el.className = 'toast'; el.textContent = msg; document.body.appendChild(el); setTimeout(() => el.remove(), ms); }
-
-// ---------- model ----------
-let S = { view: 'home', id: null, showErrs: false, unlockArm: false };
-const rep = () => mem.reps[S.id];
-const reps = () => Object.values(mem.reps).sort((a, b) => b.created - a.created);
-const locked = r => !!((r.sig.tech && r.sig.tech.img) || (r.sig.client && r.sig.client.img));
-function newRep() {
-  const r = { id: 'R' + Date.now().toString(36).toUpperCase(), created: Date.now(), info: { date: today(), reportNo: '', client: '', site: '', technician: '' }, scope: { pumps: '', diesel: '', panel: '' }, items: {}, status: [], notes: '', sig: { tech: { name: '' }, client: { name: '' } }, sent: false };
-  save(r); flush(); return r;
-}
-function tally(r) { const F = forcedNA(r.scope); const c = { YES: 0, NO: 0, NA: 0, open: 0 }; for (const s of SECTIONS) for (const it of s.items) { const e = CORE.eff(r, it, F); const m = it.type === 'model' && e.mark !== 'NA' ? (e.model ? 'YES' : '') : e.mark; if (m) c[m]++; else c.open++; } return c; }
-
-// ---------- signature pads ----------
-const strokes = {};   // who -> [[{x,y,w}]], normalised 0..1
-function initPads() {
-  app.querySelectorAll('canvas.sigpad').forEach(cv => {
-    const who = cv.dataset.who, dpr = window.devicePixelRatio || 1, box = cv.getBoundingClientRect();
-    cv.width = Math.round(box.width * dpr); cv.height = Math.round(box.height * dpr);
-    const g = cv.getContext('2d'); g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#0B1F4D';
-    const W = cv.width, H = cv.height, list = strokes[who] ||= [];
-    const seg = (a, b) => { g.lineWidth = Math.max(1.4, b.w) * dpr; g.beginPath(); g.moveTo(a.x * W, a.y * H); g.lineTo(b.x * W, b.y * H); g.stroke(); };
-    const redraw = () => { g.clearRect(0, 0, W, H); for (const s of list) { if (s.length === 1) seg(s[0], { ...s[0], x: s[0].x + 0.001 }); for (let i = 1; i < s.length; i++) seg(s[i - 1], s[i]); } };
-    redraw();
-    let cur = null;
-    const pt = e => { const b = cv.getBoundingClientRect(); const pr = e.pointerType === 'pen' && e.pressure ? e.pressure : 0.5; return { x: (e.clientX - b.left) / b.width, y: (e.clientY - b.top) / b.height, w: 1.2 + pr * 2.4 }; };
-    cv.addEventListener('pointerdown', e => { e.preventDefault(); cv.setPointerCapture(e.pointerId); cur = [pt(e)]; list.push(cur); seg(cur[0], { ...cur[0], x: cur[0].x + 0.001 }); });
-    cv.addEventListener('pointermove', e => { if (!cur) return; e.preventDefault(); const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; for (const ev of (evs.length ? evs : [e])) { const p = pt(ev); seg(cur[cur.length - 1], p); cur.push(p); } });
-    const end = () => { cur = null; }; cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end); cv.addEventListener('pointerleave', end);
-  });
-}
-function exportSig(who) {
-  const list = strokes[who] || []; if (!list.some(s => s.length)) return null;
-  const cv = app.querySelector(`canvas.sigpad[data-who="${who}"]`), b = cv.getBoundingClientRect();
-  const k = 2, W = b.width * k, H = b.height * k;
-  let x0 = 1, y0 = 1, x1 = 0, y1 = 0; for (const s of list) for (const p of s) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
-  const padPx = 14 * k, ox = x0 * W - padPx, oy = y0 * H - padPx, cw = Math.max(60, (x1 - x0) * W + 2 * padPx), ch = Math.max(40, (y1 - y0) * H + 2 * padPx);
-  const c = document.createElement('canvas'); c.width = Math.round(cw); c.height = Math.round(ch);
-  const g = c.getContext('2d'); g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#0B1F4D';
-  for (const s of list) for (let i = 0; i < s.length; i++) { const a = s[Math.max(0, i - 1)], p = s[i]; g.lineWidth = Math.max(1.4, p.w) * k; g.beginPath(); g.moveTo(a.x * W - ox, a.y * H - oy); g.lineTo(p.x * W - ox + (i ? 0 : 0.5), p.y * H - oy); g.stroke(); }
-  return { img: c.toDataURL('image/png'), w: c.width, h: c.height };
-}
-
-// ---------- report outputs ----------
-const safe = s => s.replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, ' ').trim();
-const fname = r => safe(`Routine Inspection - ${r.info.client} - ${r.info.site} - ${r.info.reportNo} - ${r.info.date.replace(/\//g, '-')}`);
-async function busy(label, fn) { toast(label, 1500); try { await fn(); } catch (e) { console.error(e); toast(t('Failed: ') + (e && e.message || e), 5000); } }
-async function wordReport(r) {
-  const plan = CORE.plan(r);
-  const photos = plan.photos.map(p => { const ph = mem.photos[p.id]; return { bytes: dataBytes(ph.data), w: ph.w, h: ph.h, caption: p.caption }; });
-  const sg = x => x && x.img ? { bytes: dataBytes(x.img), w: x.w, h: x.h, at: x.at } : null;
-  const blob = await DOCX.build(JSZip, { rep: r, plan, photos, sigs: { tech: sg(r.sig.tech), client: r.status.includes('absent') ? null : sg(r.sig.client) }, brand: BRAND });
-  await saveFile(fname(r) + '.docx', blob);
-}
-async function backup(r) {
-  flush(); const z = new JSZip(), meta = {};
-  for (const it of Object.values(r.items)) for (const id of (it.photos || [])) { const p = mem.photos[id]; if (p) { z.file(`photos/${id}.jpg`, dataBytes(p.data)); meta[id] = { w: p.w, h: p.h }; } }
-  z.file('report.json', JSON.stringify({ app: 'msgc-ppm-routine', saved: new Date().toISOString(), report: r, photos: meta }, null, 1));
-  if (await saveFile('BACKUP ' + fname(r) + '.zip', await z.generateAsync({ type: 'blob' }))) { r.backedUp = Date.now(); save(r); render(); }
-}
-async function restore(file) {
-  const z = await JSZip.loadAsync(file), f = z.file('report.json'); if (!f) throw new Error('Not a backup file');
-  const j = JSON.parse(await f.async('string')); if (j.app !== 'msgc-ppm-routine') throw new Error('Backup is for a different checklist');
-  for (const [id, m] of Object.entries(j.photos || {})) { const pf = z.file(`photos/${id}.jpg`); if (pf) savePhoto({ id, w: m.w, h: m.h, data: 'data:image/jpeg;base64,' + await pf.async('base64') }); }
-  save(j.report); flush(); toast(t('Report restored from backup')); render();
-}
-
-// ---------- views ----------
-const bar = (title, back, tag) => `<header class="bar">${back ? `<button class="back" data-act="back" aria-label="Back">${isAr() ? '→' : '←'}</button>` : ''}<h1>${h(title)}</h1>${tag ? `<span class="tag">${h(tag)}</span>` : ''}<button class="lang" data-act="lang">${isAr() ? 'English' : 'العربية'}</button></header>`;
-function storeNote() {
-  if (mode === 'idb') return `<div class="note ok">✓ ${t('Saved on this device as you go.')}</div>`;
-  return `<div class="note bad"><b>${t(mode === 'ls' ? 'Photos and signatures are not being saved in this browser.' : 'Nothing is being saved in this view.')}</b> ${t('Open the file in Chrome (Android) or Safari (iPhone), and send the backup file before leaving.')}</div>`;
-}
-function renderHome() {
-  const list = reps();
-  app.innerHTML = bar(t('Routine Inspection'), true, t('General checklist')) + `<main>${storeNote()}
-    <div class="card"><h2>تقرير فحص وتشغيل لأنظمة ومعدات السلامة</h2><div class="muted" dir="ltr" style="text-align:start">Routine Inspection Fire Alarm &amp; Fire Fighting Systems</div><div style="height:14px"></div>
-      <button class="btn" data-act="new">${t('New report')}</button></div>
-    ${list.length ? `<div class="card"><h2>${t('Reports on this device')}</h2>${list.map(r => `<div class="row vrow"><div><b>${h(r.info.date)}</b> · ${h(r.info.client || '—')} · ${h(r.info.site || '')}${r.info.reportNo ? ' · #' + h(r.info.reportNo) : ''}
-      <div>${locked(r) ? `<span class="pill p-ok">${t('Signed')}</span>` : `<span class="pill p-todo">${t('Not signed')}</span>`} ${r.sent ? `<span class="pill p-ok">${t('Sent to office')}</span>` : `<span class="pill p-def">${t('Not sent yet')}</span>`}</div></div>
-      <button class="btn sec" data-act="open" data-id="${r.id}">${t('Open')}</button></div>`).join('')}</div>` : ''}
-    <div class="card"><h2>${t('Restore a report')}</h2><p class="muted" style="margin-top:0">${t('Load a backup file sent from another device.')}</p><label class="btn sec" style="display:inline-flex;align-items:center">${t('Load backup file')}<input type="file" id="restore" accept=".zip,application/zip" hidden></label></div>
-  </main>`;
-}
-
-const CHIPS = { NO: ['Not working', 'Damaged', 'Missing', 'Leaking', 'Low level', 'Not connected', 'Needs replacement'], NA: ['Not installed', 'Not accessible', 'Site closed'] };
-const errDiv = (k, errs) => `<div class="err" id="err-${k}">${h(S.showErrs && errs[k] || '')}</div>`;
-function itemHTML(r, s, it, F, errs, lk) {
-  const e = CORE.eff(r, it, F), raw = r.items[it.key] || {};
-  const title = `${h(L2(it))}<small class="alt" dir="${isAr() ? 'ltr' : 'rtl'}">${h(isAr() ? it.en : it.ar)}</small><small class="d">${h(isAr() ? it.dar : it.den)}</small>`;
-  let x = '';
-  if (e.forced) {
-    x = `<div class="seg forced">${['YES', 'NO', 'NA'].map(m => `<button class="s-${m.toLowerCase()} ${m === 'NA' ? 'on' : ''}" data-forced="1">${t(m === 'NA' ? 'N/A' : m)}</button>`).join('')}</div><div class="forcednote">🔒 ${t('set by scope')}: ${h(e.remark)}</div>`;
-  } else {
-    const opts = it.type === 'model' ? [...MODELS.map(m => ['M:' + m.v, t(m.v), 's-yes', e.mark !== 'NA' && e.model === m.v]), ['NA', t('N/A'), 's-na', e.mark === 'NA']] : [['YES', t('YES'), 's-yes', e.mark === 'YES'], ['NO', t('NO'), 's-no', e.mark === 'NO'], ['NA', t('N/A'), 's-na', e.mark === 'NA']];
-    x = `<div class="seg">${opts.map(o => `<button class="${o[2]} ${o[3] ? 'on' : ''}" data-mark="${o[0]}" data-k="${it.key}" ${lk ? 'disabled' : ''}>${h(o[1])}</button>`).join('')}</div>`;
-    if (e.mark === 'NO' || e.mark === 'NA' || raw.open) {
-      x += `<div class="extra"><textarea dir="auto" data-rem="${it.key}" ${lk ? 'disabled' : ''} placeholder="${e.mark === 'NO' ? t('What is wrong? (required)') : e.mark === 'NA' ? t('Why? (required)') : t('Remark (optional)')}">${h(raw.remark || '')}</textarea>`;
-      if (CHIPS[e.mark] && !lk) x += `<div class="chips">${CHIPS[e.mark].map(c => `<button data-chip="${h(c)}" data-k="${it.key}">${h(t(c))}</button>`).join('')}</div>`;
-      x += `<div class="photos">${(raw.photos || []).map((id, i) => mem.photos[id] ? `<span class="ph"><img src="${mem.photos[id].data}" alt="">${lk ? '' : `<button data-delph="${it.key}" data-i="${i}" aria-label="${t('Remove photo')}">×</button>`}</span>` : '').join('')}
-        ${lk ? '' : `<label class="addph ${e.mark === 'NO' ? '' : 'opt'}">📷 ${t('Camera')}<input type="file" accept="image/*" capture="environment" data-ph="${it.key}" hidden></label><label class="addph opt">${t('Gallery')}<input type="file" accept="image/*" multiple data-ph="${it.key}" hidden></label>${e.mark === 'NO' ? `<span class="muted">${t('photo required')}</span>` : ''}`}</div></div>`;
-    } else if (e.mark === 'YES' && !lk) x += `<button class="more" data-open="${it.key}">${t('+ remark / photo')}</button>`;
-  }
-  return `<div class="item ${e.forced ? 'isforced' : ''}" id="it-${it.key}"><div class="ihead"><span class="num">${it.n}</span><span class="t">${title}</span></div>${x}${errDiv(it.key, errs)}</div>`;
-}
-function sigBlock(r, who, label, errs, formOk) {
-  const sgn = r.sig[who] || {};
-  if (who === 'client' && r.status.includes('absent')) return `<div class="sigbox"><div class="sighead"><b>${t(label)}</b></div><div class="note ok" style="margin:0;background:#F3F1F5;border-color:#DAD6DE;color:#3D3A42">${t('Client representative is not available — the report will say so.')}</div></div>`;
-  const name = `<label class="kv"><span class="lbl">${t('Name')}</span><input data-sname="${who}" value="${h(sgn.name || '')}" dir="auto" autocomplete="off" ${sgn.img ? 'disabled' : ''}></label>`;
-  if (sgn.img) return `<div class="sigbox"><div class="sighead"><b>${t(label)}</b><span class="muted">${h(sgn.at || '')}</span></div>${name}<div class="sigdone"><img src="${sgn.img}" alt="signature"></div></div>`;
-  if (!formOk) return '';
-  return `<div class="sigbox"><div class="sighead"><b>${t(label)}</b><span class="muted">${t('sign with finger or pen')}</span></div>${name}
-    <canvas class="sigpad" data-who="${who}"></canvas>
-    <div class="row"><button class="btn ghost" data-sigclear="${who}">${t('Clear')}</button><button class="btn" data-sigok="${who}" style="flex:1">${t('Confirm signature')}</button></div>${errDiv('sig.' + who, errs)}</div>`;
-}
-function renderRep() {
-  const r = rep(), F = forcedNA(r.scope), lk = locked(r), errs = { ...CORE.checkForm(r, M()), ...CORE.checkSign(r, M()) };
-  const formErrs = CORE.checkForm(r, M()), formOk = !Object.keys(formErrs).length, signOk = !Object.keys(CORE.checkSign(r, M())).length;
-  const c = tally(r), plan = CORE.plan(r);
-  const inp = (f, ph, mode) => `<input data-info="${f}" value="${h(r.info[f])}" placeholder="${h(t(ph))}" dir="auto" autocomplete="off" ${mode ? `inputmode="${mode}"` : ''} ${lk ? 'disabled' : ''}>`;
-  const scopes = CORE.visibleScopes(r.scope).map(sc => `<div class="scope" id="it-scope.${sc.id}"><div class="lbl">${h(L2(sc))}</div><div class="seg scopeseg">${sc.options.map(o => `<button class="${r.scope[sc.id] === o.v ? 'on' : ''} ${o.na ? 's-na' : 's-yes'}" data-scope="${sc.id}" data-v="${o.v}" ${lk ? 'disabled' : ''}>${h(L2(o))}</button>`).join('')}</div>${errDiv('scope.' + sc.id, errs)}</div>`).join('');
-  const sections = SECTIONS.map(s => `<div class="card"><h2 class="sech">${h(L2(s))} <span class="muted" dir="${isAr() ? 'ltr' : 'rtl'}">${h(isAr() ? s.en : s.ar)}</span></h2>${s.items.map(it => itemHTML(r, s, it, F, errs, lk)).join('')}</div>`).join('');
-  const nErr = Object.keys(formErrs).length;
-  app.innerHTML = bar(r.info.client || t('Routine Inspection'), true, `${r.info.date}`) + `<main>
-    ${mode !== 'idb' ? storeNote() : ''}
-    ${lk ? `<div class="note ok">🔒 ${t('The report is signed and locked. Edit it from the Signatures section.')}</div>` : ''}
-    <div class="card kv"><h2>${t('Visit details')}</h2><div class="grid2">
-      <div><span class="lbl">${t('Date')} <span class="lock">🔒 ${t('set automatically')}</span></span><div class="val">${h(r.info.date)}</div></div>
-      <div id="it-info.reportNo"><span class="lbl">${t('Report No.')}</span>${inp('reportNo', 'e.g. 1045', 'numeric')}${errDiv('info.reportNo', errs)}</div>
-      <div id="it-info.client"><span class="lbl">${t('Client')}</span>${inp('client', 'Client name')}${errDiv('info.client', errs)}</div>
-      <div id="it-info.site"><span class="lbl">${t('Site')}</span>${inp('site', 'Site / branch / location')}${errDiv('info.site', errs)}</div>
-      <div id="it-info.technician"><span class="lbl">${t('Technician')}</span>${inp('technician', 'Name')}${errDiv('info.technician', errs)}</div>
-    </div></div>
-    <div class="card"><h2>${t('Scope at this site')}</h2><p class="muted" style="margin-top:0">${t('Items that are not in MSGC scope are marked N/A automatically.')}</p>${scopes}</div>
-    ${isAr() ? `<div class="note" style="background:#EEF2FA;border:1px solid #C9D6EE;color:#1F3A66">${t('Remarks and notes are printed in the report exactly as typed; write them in English where possible.')}</div>` : ''}
-    ${sections}
-    <div class="card" id="it-status"><h2>${t('Site Status')}</h2><div class="statusgrid">${STATUS.map(s => `<label class="chk ${r.status.includes(s.v) ? 'on' : ''}"><input type="checkbox" data-status="${s.v}" ${r.status.includes(s.v) ? 'checked' : ''} ${lk ? 'disabled' : ''}><span>${h(L2(s))}<small dir="${isAr() ? 'ltr' : 'rtl'}">${h(isAr() ? s.en : s.ar)}</small></span></label>`).join('')}</div>${errDiv('status', errs)}</div>
-    <div class="card"><h2>${t('Notes')} <span class="muted">${t('(optional, one per line)')}</span></h2><div class="extra" style="margin:0"><textarea dir="auto" data-notes placeholder="${t('Anything else the client should know')}" ${lk ? 'disabled' : ''}>${h(r.notes || '')}</textarea></div>${errDiv('notes', errs)}
-      <div style="height:10px"></div><div class="muted">${t('Notes printed on the report')} ${t('(written from the marks)')}</div><div class="summary" dir="ltr" id="plan">${h(plan.lines.join('\n'))}</div></div>
-    <div class="card" id="sigcard"><h2>${t('Signatures')}</h2>
-      ${formOk ? `<div class="tally"><b>${t('Summary for the client')}:</b> <span class="pill p-ok">${c.YES} ${t('items OK')}</span> <span class="pill p-def">${c.NO} ${t('items NO')}</span> <span class="pill p-todo">${c.NA} ${t('items N/A')}</span></div>`
-        : `<div class="checks"><b>${t('Complete the checklist before signing')}</b> — ${nErr} ${t('still need attention')}<div style="height:8px"></div><button class="btn sec" data-act="showerr">${t('Show what is missing')}</button></div>`}
-      <div class="sigs">${sigBlock(r, 'tech', 'Inspector', errs, formOk)}${sigBlock(r, 'client', 'Client', errs, formOk)}</div>
-      ${lk ? `<div class="row" style="margin-top:12px"><span class="muted" style="flex:1">🔒 ${t('Signed — the report is locked.')}</span><button class="btn ghost ${S.unlockArm ? 'arm' : ''}" data-act="unlock">${t(S.unlockArm ? 'Tap again to confirm — both signatures will be removed' : 'Edit report (removes the signatures)')}</button></div>` : ''}
-    </div>
-    <div class="card"><h2>${t('Report')}</h2><p class="muted" style="margin-top:0">${formOk && signOk ? t('Send the Word report and the backup file to the office before leaving site.') : t('The Word report is available once the checklist is complete and signed.')}</p>
-      <div class="row"><button class="btn" data-act="word" ${formOk && signOk ? '' : 'disabled'}>${t('Word report')}</button><button class="btn sec" data-act="backup">${t('Backup file')}</button><button class="btn ghost" data-act="sent">${r.sent ? '✓ ' + t('Marked as sent') : t('Mark as sent')}</button></div></div>
-    ${!lk && c.open ? `<div class="sticky-foot"><button class="btn ghost solid" data-act="restyes">${t('Mark the rest YES')} (${c.open})</button></div>` : ''}
-  </main>`;
-  initPads();
-}
-function refresh() {   // update without re-rendering while typing
-  const r = rep(); if (!r || S.view !== 'rep') return;
-  const errs = { ...CORE.checkForm(r, M()), ...CORE.checkSign(r, M()) };
-  if (S.showErrs) app.querySelectorAll('.err').forEach(el => { el.textContent = errs[el.id.slice(4)] || ''; });
-  const pl = $('#plan'); if (pl) pl.textContent = CORE.plan(r).lines.join('\n');
-}
-function render() { applyLang(); (S.view === 'home' ? renderHome : renderRep)(); }
-const keep = fn => { const y = scrollY; fn(); scrollTo(0, y); };
-const go = (view, extra) => { Object.assign(S, { view, showErrs: false, unlockArm: false }, extra || {}); render(); scrollTo(0, 0); };
-
-// ---------- events ----------
-app.addEventListener('click', async e => {
-  const b = e.target.closest('button'); if (!b) return;
-  const act = b.dataset.act, r = rep();
-  if (act === 'lang') { LANG = isAr() ? 'en' : 'ar'; try { localStorage.setItem('msgc-lang', LANG); } catch {} return keep(render); }
-  if (act === 'back') { flush(); if (S.view === 'home') return window.MSGC_HOME && window.MSGC_HOME(); return go('home'); }
-  if (act === 'new') { const nr = newRep(); return go('rep', { id: nr.id }); }
-  if (act === 'open') return go('rep', { id: b.dataset.id });
-  if (!r) return;
-  if (act !== 'unlock' && S.unlockArm) { S.unlockArm = false; }
-  if (b.dataset.forced) return toast(t('Set by scope. Change the scope above to edit this item.'));
-  if (b.dataset.scope) { r.scope[b.dataset.scope] = b.dataset.v; if (b.dataset.scope === 'pumps' && b.dataset.v !== 'in') r.scope.diesel = ''; save(r); return keep(render); }
-  if (b.dataset.mark) {
-    const it = r.items[b.dataset.k] ||= {}, m = b.dataset.mark;
-    if (m.startsWith('M:')) { const v = m.slice(2); if (it.mark !== 'NA' && it.model === v) { delete it.model; } else { it.model = v; it.mark = undefined; } }
-    else it.mark = it.mark === m ? undefined : m;
-    save(r); return keep(render);
-  }
-  if (b.dataset.open) { (r.items[b.dataset.open] ||= {}).open = true; return keep(render); }
-  if (b.dataset.chip) { const it = r.items[b.dataset.k]; it.remark = (it.remark || '').trim() ? it.remark.trim() + '; ' + b.dataset.chip : b.dataset.chip; save(r); return keep(render); }
-  if (b.dataset.delph) { r.items[b.dataset.delph].photos.splice(Number(b.dataset.i), 1); save(r); return keep(render); }
-  if (act === 'restyes') {
-    const F = forcedNA(r.scope); for (const s of SECTIONS) for (const it of s.items) { if (F[it.key] || it.type === 'model') continue; const x = r.items[it.key] ||= {}; if (!x.mark) x.mark = 'YES'; }
-    save(r); keep(render); return toast(t('Remaining items marked YES'));
-  }
-  if (act === 'showerr') {
-    S.showErrs = true; render(); const first = Object.keys(CORE.checkForm(r, M()))[0];
-    const el = document.getElementById('it-' + first) || $('#it-status'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); return;
-  }
-  if (b.dataset.sigclear) { strokes[b.dataset.sigclear] = []; return keep(render); }
-  if (b.dataset.sigok) {
-    const who = b.dataset.sigok, sg = r.sig[who] ||= {};
-    if (!(sg.name || '').trim()) { toast(t('Enter the name first')); const i = app.querySelector(`[data-sname="${who}"]`); if (i) i.focus(); return; }
-    const out = exportSig(who); if (!out) return toast(t('Sign in the box first'));
-    Object.assign(sg, out, { at: stamp() }); strokes[who] = []; save(r); flush(); return keep(render);
-  }
-  if (act === 'unlock') {
-    if (!S.unlockArm) { S.unlockArm = true; return keep(render); }
-    S.unlockArm = false; for (const w of ['tech', 'client']) { const sg = r.sig[w] || {}; r.sig[w] = { name: sg.name || '' }; } save(r); return keep(render);
-  }
-  if (act === 'word') return busy(t('Building report…'), () => wordReport(r));
-  if (act === 'backup') return busy(t('Building backup…'), () => backup(r));
-  if (act === 'sent') { r.sent = !r.sent; save(r); return keep(render); }
-});
-app.addEventListener('input', e => {
-  const el = e.target, r = rep(); if (!r || S.view !== 'rep') return;
-  const wasOk = !Object.keys(CORE.checkForm(r)).length;
-  if (el.dataset.info) r.info[el.dataset.info] = el.value;
-  else if (el.dataset.rem) (r.items[el.dataset.rem] ||= {}).remark = el.value;
-  else if (el.hasAttribute('data-notes')) r.notes = el.value;
-  else if (el.dataset.sname) (r.sig[el.dataset.sname] ||= {}).name = el.value;
-  else return;
-  save(r); refresh();
-  if (!el.dataset.sname) el.dataset.wasok = wasOk ? '1' : '0';
-});
-// re-render after leaving a field if it changed whether signing is possible
-app.addEventListener('focusout', e => {
-  const el = e.target, r = rep(); if (!r || S.view !== 'rep' || el.dataset.wasok === undefined) return;
-  const was = el.dataset.wasok === '1'; delete el.dataset.wasok;
-  const now = !Object.keys(CORE.checkForm(r)).length;
-  if (was !== now) setTimeout(() => { if (!app.contains(document.activeElement) || document.activeElement === document.body) keep(render); }, 0);
-});
-app.addEventListener('change', async e => {
-  const el = e.target, r = rep();
-  if (el.id === 'restore' && el.files.length) { try { await restore(el.files[0]); } catch (err) { toast(t('Could not load: ') + err.message, 5000); } el.value = ''; return; }
-  if (!r) return;
-  if (el.dataset.status) { const v = el.dataset.status; r.status = el.checked ? [...new Set([...r.status, v])] : r.status.filter(x => x !== v); save(r); return keep(render); }
-  if (el.dataset.ph && el.files.length) {
-    const it = r.items[el.dataset.ph] ||= {}; it.photos ||= [];
-    for (const f of el.files) { try { const p = await compress(f); savePhoto(p); it.photos.push(p.id); } catch { toast(t('Could not read that image')); } }
-    save(r); keep(render);
-  }
-});
-let rz, lastW = innerWidth; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (innerWidth !== lastW && S.view === 'rep' && app.querySelector('canvas.sigpad')) { lastW = innerWidth; keep(render); } }, 250); });
-
-window.ROUTINE_SHOW = () => { try { LANG = localStorage.getItem('msgc-lang') || 'en'; } catch {} render(); scrollTo(0, 0); };
-(async () => { await openDB(); await loadAll(); await askPersist(); })();
 })();
 
 })();</script>
