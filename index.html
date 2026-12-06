@@ -890,7 +890,6 @@ const CORE = (() => {
     remark: lbl => `A remark is required for ${lbl}`,
     photo: lbl => `At least one photo is required for ${lbl}`,
     overview: () => 'Take a general photo of this asset',
-    follow: () => 'Say whether this last-visit finding still applies',
     sample: () => 'Say whether this asset was tested from the FMS sample',
     notes: lbl => `Notes say there are no problems, but a ${lbl} is recorded`,
   };
@@ -960,28 +959,25 @@ const CORE = (() => {
     if (opts.missing && opts.missing.length) out.push(`Not inspected during this visit: ${opts.missing.join(', ')}.`);
     return { photos, refs, comments: out.map((s, i) => `${i + 1}- ${s}`), defects: lines.length };
   }
-  // Full check for one asset: the form, the general photo (rule B) and the last-visit follow-up
+  // Full check for one asset: the form and the general photo (rule B)
   function checkAsset(asset, form, res, visit, M, sample) {
     M = M || M_EN; res = res || { items: {} };
     const e = check(form, res, visit, M);
     if (sample && res.tested === undefined) e.sample = M.sample();
     if (!(res.overview || []).length) e.overview = M.overview();
-    (asset.last || []).forEach((_, i) => { if (!((res.follow || {})[i])) e['last.' + i] = M.follow(); });
     return e;
   }
   // Everything the Visit Summary report needs. done(asset) says whether the asset is complete.
   function summaryData(site, visit, done) {
-    const sections = [], findings = [], follow = [], readings = [], photoIds = [];
+    const sections = [], findings = [], readings = [], photoIds = [];
     const pic = id => { photoIds.push(id); return photoIds.length; };
     for (const sys of site.systems) {
       const list = site.assets.filter(a => a.sys === sys.id), inScope = !(visit.owner || {})[sys.id];
       const row = { name: sys.name, inScope, total: list.length, done: 0, ok: 0, no: 0, na: 0, defAssets: 0, missing: [], sampled: !!(site.sample || {})[sys.id], tested: 0 };
       if (!inScope) { sections.push(row); continue; }
-      (site.sysLast[sys.id] || []).forEach((t, i) => follow.push({ sys: sys.name, tag: sys.name, text: t, status: ((visit.sysFollow || {})[sys.id] || {})[i] || '' }));
       for (const a of list) {
         const res = visit.assets[a.id] || { items: {} }, form = FORMS[a.form];
-        if (!done(a)) { row.missing.push(a.tag); (a.last || []).forEach(t => follow.push({ sys: sys.name, tag: a.tag, text: t, status: 'skip' })); continue; }
-        (a.last || []).forEach((t, i) => follow.push({ sys: sys.name, tag: a.tag, text: t, status: (res.follow || {})[i] || '' }));
+        if (!done(a)) { row.missing.push(a.tag); continue; }
         row.done++; let def = 0; if (res.tested) row.tested++;
         each(form, visit, (it, k, sec) => {
           const r = res.items[k] || {};
@@ -1000,11 +996,9 @@ const CORE = (() => {
     const conc = [];
     conc.push(`${tot.done} of ${tot.total} in-scope assets were inspected during this visit${tot.done < tot.total ? '; the remaining assets are listed as not inspected' : ''}.`);
     conc.push(findings.length ? `${findings.length} deficienc${findings.length === 1 ? 'y was' : 'ies were'} recorded across ${new Set(findings.map(f => f.tag)).size} asset${new Set(findings.map(f => f.tag)).size === 1 ? '' : 's'}; corrective action is recommended for each item in the findings table.` : 'No deficiencies were recorded; all inspected assets were found in satisfactory condition.');
-    const open = follow.filter(f => f.status === 'open').length, closed = follow.filter(f => f.status === 'resolved').length, checked = follow.filter(f => f.status !== 'skip').length;
-    if (checked) conc.push(`Of ${checked} last-visit findings on the assets inspected, ${open} still appl${open === 1 ? 'ies' : 'y'} and ${closed} ${closed === 1 ? 'was' : 'were'} found resolved.`);
     const out = sections.filter(r => !r.inScope).map(r => r.name);
     if (out.length) conc.push(`Not in MSGC scope at this site (owner's systems): ${out.join(', ')}.`);
-    return { sections, findings, follow, readings, photoIds, conclusion: conc };
+    return { sections, findings, readings, photoIds, conclusion: conc };
   }
   return { key, due, each, check, checkAsset, summaryData, readText, plan, cap, isNum, sentence };
 })();
@@ -1216,22 +1210,15 @@ const DOCX = (() => {
       body += tbl(w2, [hdrRow(['#', 'System', 'Asset', 'Location', 'Item', 'Finding', 'Pic'], w2),
         ...data.findings.map((f, i) => tr([cellP(i + 1, w2[0], { jc: 'center' }), cellP(f.sys, w2[1]), cellP(f.tag, w2[2], { b: true }), cellP(f.loc, w2[3]), cellP(f.item, w2[4], { sz: 14 }), cellP(f.remark, w2[5], { b: true, color: RED }), cellP(f.pics.join(', '), w2[6], { jc: 'center' })]))]);
     }
-    // 3. Follow-up of last visit
-    if (data.follow.length) {
-      body += H2(`3. FOLLOW-UP OF LAST VISIT FINDINGS (${site.lastVisit})`);
-      const w3 = [380, 2400]; w3.push(W - 380 - 2400 - 1500); w3.push(1500);
-      body += tbl(w3, [hdrRow(['#', 'Asset / system', 'Finding at last visit', 'Status now'], w3),
-        ...data.follow.map((f, i) => tr([cellP(i + 1, w3[0], { jc: 'center' }), cellP(f.tag, w3[1], { b: true }), cellP(f.text, w3[2], { sz: 14 }), cellP(f.status === 'open' ? 'Still applies' : f.status === 'resolved' ? 'Resolved' : f.status === 'skip' ? 'Not inspected this visit' : 'Not checked', w3[3], { b: true, jc: 'center', color: f.status === 'open' ? RED : f.status === 'resolved' ? '1E7A3C' : '595959' })]))]);
-    }
-    // 4. Readings
+    // 3. Readings
     if (data.readings.length) {
-      body += H2(`${data.follow.length ? 4 : 3}. RECORDED READINGS`);
+      body += H2(`3. RECORDED READINGS`);
       const w4 = [2400, 5000]; w4.push(W - 7400);
       body += tbl(w4, [hdrRow(['Asset', 'Item', 'Reading'], w4), ...data.readings.map(r => tr([cellP(r.tag, w4[0], { b: true }), cellP(r.item, w4[1], { sz: 14 }), cellP(r.value, w4[2])]))]);
     }
     // Not inspected + conclusion
     const missing = data.sections.filter(r => r.inScope && r.missing.length);
-    let n = 3 + (data.follow.length ? 1 : 0) + (data.readings.length ? 1 : 0);
+    let n = 3 + (data.readings.length ? 1 : 0);
     if (missing.length) { body += H2(`${n++}. NOT INSPECTED DURING THIS VISIT`); body += missing.map(r => p(`${r.name}: ${r.missing.join(', ')}`, { sz: 16, after: 40 })).join(''); }
     body += H2(`${n}. CONCLUSION`);
     body += tbl([W], [tr([tc(data.conclusion.map((l, i) => p(`${i + 1}- ${l}`, { b: true, sz: 17, after: 50 })).join(''), W, { va: 'top' })], { h: 700 })]);
@@ -1245,7 +1232,7 @@ const DOCX = (() => {
 if (typeof module !== 'undefined') module.exports = { CORE, DOCX };
 </script>
 <script>(() => {
-const APP_VERSION = '1.5';
+const APP_VERSION = '1.6';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1311,7 +1298,7 @@ const MSG = () => !isAr() ? undefined : {
   choose: L => `اختر ${t(L.OK)} أو ${t(L.NO)} أو ${t(L.NA)}`,
   reading: (labels, L) => `أدخل القراءة (${labels.map(t).join('، ')}). إذا تعذرت القراءة اختر ${t(L.NA)} أو ${t(L.NO)} واذكر السبب`,
   num: label => `${t(label)}: يجب أن تكون رقماً`, remark: lbl => `الملاحظة إلزامية عند اختيار "${t(lbl)}"`, photo: lbl => `صورة واحدة على الأقل إلزامية عند اختيار "${t(lbl)}"`,
-  notes: lbl => `الملاحظات تذكر عدم وجود مشاكل، لكن يوجد بند مسجل "${t(lbl)}"`, overview: () => t('Take a general photo of this asset'), follow: () => t('Say whether this last-visit finding still applies'),
+  notes: lbl => `الملاحظات تذكر عدم وجود مشاكل، لكن يوجد بند مسجل "${t(lbl)}"`, overview: () => t('Take a general photo of this asset'),
 };
 
 // ---------- sites (built in + loaded site files) ----------
@@ -1401,7 +1388,7 @@ function counts(v, a) { let total = 0, ans = 0, no = 0; const res = v.assets[a.i
 const sampleOf = a => (site().sample || {})[a.sys];
 const errsOf = (v, a) => CORE.checkAsset(a, formOf(a), v.assets[a.id], v, MSG(), sampleOf(a));
 const isDone = (v, a) => inScope(v, a.sys) && !!(v.assets[a.id] && v.assets[a.id].completed) && !Object.keys(errsOf(v, a)).length;
-const started = (v, a) => { const r = v.assets[a.id]; return !!r && (r.tested !== undefined || Object.values(r.items || {}).some(x => x.mark) || (r.overview || []).length > 0 || Object.keys(r.follow || {}).length > 0); };
+const started = (v, a) => { const r = v.assets[a.id]; return !!r && (r.tested !== undefined || Object.values(r.items || {}).some(x => x.mark) || (r.overview || []).length > 0); };
 function statusOf(v, a) {
   if (!inScope(v, a.sys)) return [t('Not in scope'), 'p-todo'];
   const c = counts(v, a);
@@ -1413,8 +1400,7 @@ const scopeAssets = v => site().assets.filter(a => inScope(v, a.sys));
 const doneCount = (v, list) => list.filter(a => isDone(v, a)).length;
 function signReady(v) {
   const list = scopeAssets(v), done = doneCount(v, list), partial = list.filter(a => started(v, a) && !isDone(v, a));
-  let follow = 0; for (const sys of site().systems) if (inScope(v, sys.id)) (site().sysLast[sys.id] || []).forEach((_, i) => { if (!((v.sysFollow || {})[sys.id] || {})[i]) follow++; });
-  return { done, total: list.length, partial, follow, ok: done > 0 && !partial.length && !follow };
+  return { done, total: list.length, partial, ok: done > 0 && !partial.length };
 }
 
 // ---------- reports ----------
@@ -1534,7 +1520,6 @@ function storeNote() {
 }
 const lockNote = v => locked(v) ? `<div class="note ok">&#128274; ${t('The visit is finished and locked. Reopen it from the end of the visit page.')}</div>` : '';
 function assetBtn(v, a) { const [s, c] = statusOf(v, a); return `<button class="room ${inScope(v, a.sys) ? '' : 'out'}" data-act="asset" data-id="${a.id}" ${inScope(v, a.sys) ? '' : 'disabled'}><b dir="ltr">${h(a.tag)}</b>${a.tag.includes(a.name) || !a.name ? '' : `<span class="muted">${h(t(a.name))}</span>`}${a.planned ? `<span class="muted">${t('Planned')} ${h(a.planned)}</span>` : ''}<span class="pill ${c}">${h(s)}</span></button>`; }
-const followBtns = (key, val, lk) => `<span class="fbtn">${[['open', 'Still applies'], ['resolved', 'Resolved']].map(([v, l]) => `<button class="${val === v ? 'on ' + v : ''}" data-follow="${key}" data-v="${v}" ${lk ? 'disabled' : ''}>${t(l)}</button>`).join('')}</span>`;
 
 function renderHome() {
   const dv = dailyVisits().length, doneToday = lastDaily && new Date(lastDaily).toDateString() === new Date().toDateString();
@@ -1593,9 +1578,8 @@ function renderVisit() {
       ${lk ? `<div class="note ok" style="margin-bottom:10px">&#128274; ${t('Visit finished')} ${h(v.finished)} &mdash; ${t('marks are locked.')}</div>` : `<div class="checks" style="border-color:${sr.ok ? '#B5DEC2' : 'var(--no)'}"><b>${t('Before finishing')}</b><ul style="color:var(--ink)">
         <li>${sr.done}/${sr.total} ${t('assets complete')}</li>
         ${sr.partial.length ? `<li style="color:var(--no)">${sr.partial.length} ${t('assets started but not complete')}: ${h(sr.partial.slice(0, 6).map(a => a.tag).join(', '))}${sr.partial.length > 6 ? '&hellip;' : ''}</li>` : ''}
-        ${sr.follow ? `<li style="color:var(--no)">${sr.follow} ${t('last-visit findings not answered')}</li>` : ''}
         </ul>${!sr.ok ? `<div class="muted" style="margin-top:6px">${sr.done ? t('Finish or clear these first; assets not started are listed in the summary as not inspected.') : t('Complete at least one asset first.')}</div>` : ''}</div>`}
-      ${sd ? `<div class="tally"><b>${t('Visit summary')}:</b> <span class="pill p-ok">${doneCount(v, list)} ${t('assets complete')}</span> <span class="pill p-def">${sd.findings.length} ${t('findings (NO)')}</span> <span class="pill p-todo">${sd.follow.filter(f => f.status === 'open').length} ${t('last-visit findings still open')}</span></div>` : ''}
+      ${sd ? `<div class="tally"><b>${t('Visit summary')}:</b> <span class="pill p-ok">${doneCount(v, list)} ${t('assets complete')}</span> <span class="pill p-def">${sd.findings.length} ${t('findings (NO)')}</span></div>` : ''}
       <div class="row" style="margin-top:6px">${lk
         ? `<button class="btn ghost ${S.arm === 'reopen' ? 'arm' : ''}" data-act="reopen">${t(S.arm === 'reopen' ? 'Tap again to reopen the visit for editing' : 'Reopen visit')}</button>`
         : `<button class="btn" data-act="finish" ${sr.ok ? '' : 'disabled'} style="flex:1">${t('Finish visit (locks the marks)')}</button>`}</div>
@@ -1613,9 +1597,8 @@ function renderVisit() {
 function renderSys() {
   const v = visit(), st = site(), sys = sysById(S.sysId), l = sysAssets(sys.id), lk = locked(v);
   if (!inScope(v, sys.id)) { app.innerHTML = bar(t(sys.name), true) + `<main><div class="card"><div class="note" style="margin:0">${t("Owner's system — not in MSGC scope")}</div></div></main>`; return; }
-  const d = doneCount(v, l), floors = floorsOf(st).filter(f => l.some(a => a.floor === f)), sl = st.sysLast[sys.id] || [];
+  const d = doneCount(v, l), floors = floorsOf(st).filter(f => l.some(a => a.floor === f));
   app.innerHTML = bar(t(sys.name), true, `${d}/${l.length}`) + `<main>${lockNote(v)}
-    ${sl.length ? `<div class="card last"><h2 style="color:#5C4A00">${t('Last-visit findings for this system')} (${h(st.lastVisit)})</h2>${sl.map((x, i) => `<div class="fup" id="it-sf.${i}"><span>${h(x)}</span>${followBtns(`sys:${sys.id}:${i}`, ((v.sysFollow || {})[sys.id] || {})[i], lk)}</div>`).join('')}</div>` : ''}
     <div class="card">${floors.length > 1 ? floors.map(f => `<h3 class="fl">${h(t(f))}</h3><div class="rooms">${l.filter(a => a.floor === f).map(a => assetBtn(v, a)).join('')}</div>`).join('') : `<div class="rooms">${l.map(a => assetBtn(v, a)).join('')}</div>`}</div>
     <div class="card"><h2>${t('Reports')}</h2><p class="muted" style="margin-top:0">${sys.report === 'each' ? t('One Word report per completed asset.') : t('One Word report covering everything completed; anything not completed is listed in it as not inspected.')}</p>
       <button class="btn" data-act="sysreport" ${d ? '' : 'disabled'}>${sys.report === 'each' && d > 1 ? `${t('Word reports')} (${d}) — .zip` : t('Word report')}</button></div>
@@ -1643,7 +1626,7 @@ function footHTML(v, a) {
   const errs = errsOf(v, a), n = Object.keys(errs).length, res = resOf(v, a.id), form = formOf(a), lk = locked(v), sys = sysById(a.sys);
   let info = '';
   if (!n) { const pl = CORE.plan([partOf(v, a)], v); info = `<div class="card"><h2>${t('Engineer comments on the report')} <span class="muted">${t('(written from the marks; the report is in English)')}</span></h2><div class="summary" dir="ltr">${h(pl.comments.join('\n'))}</div></div>`; }
-  else if (S.showErrs) info = `<div class="checks"><b>${n} — ${t('still need attention')}</b><ul>${Object.entries(errs).slice(0, 4).map(([k, m]) => `<li>${k === 'notes' ? t('Notes') : k === 'overview' ? t('General photo of this asset') : k === 'sample' ? t('FMS testing sample') : k.startsWith('last.') ? t('Last visit') : `${t('Item')} ${k.split('.')[1]}${form.sections.length > 1 ? ' (' + h(secShort(form.sections[+k.split('.')[0]])) + ')' : ''}`}: ${h(m)}</li>`).join('')}${n > 4 ? `<li>… +${n - 4} ${t('more')}</li>` : ''}</ul></div>`;
+  else if (S.showErrs) info = `<div class="checks"><b>${n} — ${t('still need attention')}</b><ul>${Object.entries(errs).slice(0, 4).map(([k, m]) => `<li>${k === 'notes' ? t('Notes') : k === 'overview' ? t('General photo of this asset') : k === 'sample' ? t('FMS testing sample') : `${t('Item')} ${k.split('.')[1]}${form.sections.length > 1 ? ' (' + h(secShort(form.sections[+k.split('.')[0]])) + ')' : ''}`}: ${h(m)}</li>`).join('')}${n > 4 ? `<li>… +${n - 4} ${t('more')}</li>` : ''}</ul></div>`;
   const c = counts(v, a);
   const rb = isDone(v, a) && sysById(a.sys).report === 'each' ? `<button class="btn sec" data-act="report">${t('Word report')}</button>` : '';
   if (lk) return [info, rb ? `<div class="row">${rb}</div>` : ''];
@@ -1664,7 +1647,6 @@ function renderAsset() {
     </div>${a.plate ? `<div class="plate">${a.plate.map(p => `<span><i>${h(t(p[0]))}</i> ${h(p[1])}</span>`).join('')}</div>` : ''}</div>
     <div class="card" id="it-overview"><h2>${t('General photo of this asset')} <span class="muted">(${t('required')})</span></h2>${photoRow(res.overview, 'overview', true, lk, 'required')}<div class="err" id="err-overview">${h(S.showErrs && errs.overview || '')}</div></div>
     ${sampleOf(a) ? `<div class="card" id="it-sample"><h2>${t('Tested this visit? (FMS testing sample)')}</h2><p class="muted" style="margin-top:0">${t('The FMS team at the site gives the list of assets to test this visit.')}</p><div class="seg scopeseg" style="margin:0"><button class="s-yes ${res.tested === true ? 'on' : ''}" data-sample="yes" ${lk ? 'disabled' : ''}>${t('Yes - tested (in the FMS sample)')}</button><button class="s-na ${res.tested === false ? 'on' : ''}" data-sample="no" ${lk ? 'disabled' : ''}>${t('No - inspection only')}</button></div><div class="err" id="err-sample" style="margin-inline-start:0">${h(S.showErrs && errs.sample || '')}</div></div>` : ''}
-    ${a.last && a.last.length ? `<div class="card last"><h2 style="color:#5C4A00">${t('Last visit')} (${h(st.lastVisit)}) — ${t('check whether these still apply')}</h2>${a.last.map((l, i) => `<div class="fup" id="it-last.${i}"><span>${h(isAr() && (site().lastAr || {})[l] || l)}</span>${followBtns(`asset:${i}`, (res.follow || {})[i], lk)}<div class="err" id="err-last.${i}">${h(S.showErrs && errs['last.' + i] || '')}</div></div>`).join('')}</div>` : ''}
     ${isAr() ? `<div class="note" style="background:#EEF2FA;border:1px solid #C9D6EE;color:#1F3A66">${t('Remarks and notes are printed in the report exactly as typed. The report is in English, so write them in English where possible; the quick buttons insert English text.')}</div>` : ''}
     ${secs}
     <div class="card"><h2>${t('Additional notes')} <span class="muted">${t('(optional — one per line, printed in the engineer comments)')}</span></h2>
@@ -1694,7 +1676,7 @@ app.addEventListener('click', async e => {
   if (act === 'site') return go('site', { siteId: b.dataset.id, nv: null });
   if (act === 'new') {
     const nv = S.nv; if (!nv.date || !nv.no || !nv.tech.trim()) { S.showErrs = true; return keep(render); }
-    const x = { id: 'V' + Date.now().toString(36).toUpperCase(), siteId: S.siteId, app: APP_VERSION, created: Date.now(), date: nv.date, visitNo: Number(nv.no), technician: nv.tech.trim(), annual: !!nv.annual, owner: {}, assets: {}, sysFollow: {}, sent: false };
+    const x = { id: 'V' + Date.now().toString(36).toUpperCase(), siteId: S.siteId, app: APP_VERSION, created: Date.now(), date: nv.date, visitNo: Number(nv.no), technician: nv.tech.trim(), annual: !!nv.annual, owner: {}, assets: {}, sent: false };
     save(x); flush(); S.nv = null; return go('visit', { visitId: x.id });
   }
   if (act === 'open') return go('visit', { visitId: b.dataset.id });
@@ -1710,12 +1692,6 @@ app.addEventListener('click', async e => {
 
   if (act === 'finish') { if (!signReady(v).ok) return; v.finished = stamp(); save(v); flush(); return keep(render); }
   if (act === 'reopen') { if (S.arm !== 'reopen') { S.arm = 'reopen'; return keep(render); } S.arm = ''; delete v.finished; save(v); return keep(render); }
-  if (b.dataset.follow) {
-    if (locked(v)) return; const [kind, x, y] = b.dataset.follow.split(':');
-    if (kind === 'sys') { const f = (v.sysFollow ||= {})[x] ||= {}; f[y] = f[y] === b.dataset.v ? undefined : b.dataset.v; }
-    else { const r = resOf(v, S.assetId), f = r.follow ||= {}; f[x] = f[x] === b.dataset.v ? undefined : b.dataset.v; }
-    save(v); return keep(S.view === 'asset' ? () => { render(); } : render);
-  }
   if (S.view !== 'asset' || locked(v)) return;
   const a = assetById(S.assetId), res = resOf(v, a.id), form = formOf(a);
   if (b.dataset.sample) {
