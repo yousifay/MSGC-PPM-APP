@@ -88,7 +88,7 @@ header.bar .lang{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,
 .scope{padding:10px 0;border-top:1px solid var(--line)}.scope:first-of-type{border-top:0}
 .scope .lbl{font-size:13px;color:var(--nav);font-weight:700}
 .seg.scopeseg{margin:6px 0 0;flex-wrap:wrap}.seg.scopeseg button{max-width:none;min-height:46px;font-size:14px;padding:6px 10px}
-.seg.scopeseg .s-yes.on{background:var(--ok);border-color:var(--ok);color:#fff}
+.seg .s-yes.on{background:var(--ok);border-color:var(--ok);color:#fff}
 .seg button:disabled{opacity:.55;cursor:not-allowed}
 .item.isforced{opacity:.62}.seg.forced button{pointer-events:auto}
 .forcednote{margin:6px 0 0;margin-inline-start:42px;font-size:13px;color:var(--na);font-weight:600}
@@ -1232,7 +1232,7 @@ const DOCX = (() => {
 if (typeof module !== 'undefined') module.exports = { CORE, DOCX };
 </script>
 <script>(() => {
-const APP_VERSION = '1.6';
+const APP_VERSION = '1.7';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
