@@ -120,6 +120,7 @@ input[type=date]{width:100%;padding:10px;border:1px solid var(--line);border-rad
 .room.wide{width:100%;min-height:70px;border-color:var(--nav);border-width:1.5px}
 
 .card.warnc{border:1.5px solid #E0A800;background:#FFFBEA}
+.datef{display:flex;flex-direction:column;gap:4px;margin:0 0 8px}.datef input{max-width:260px;min-height:48px;font-size:16px;padding:6px 10px;border:1.5px solid var(--line);border-radius:10px}
 </style>
 </head>
 <body>
@@ -1232,7 +1233,7 @@ const DOCX = (() => {
 if (typeof module !== 'undefined') module.exports = { CORE, DOCX };
 </script>
 <script>(() => {
-const APP_VERSION = '1.8';
+const APP_VERSION = '1.9';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1799,11 +1800,11 @@ const SECTIONS = [
     ['10', 'alarm', 'Detector is working', 'الكواشف تعمل بحالة جيدة', 'Test detectors with test smoke / heat; the panel shows an alarm.', 'اختبر الكواشف بدخان أو حرارة الاختبار؛ اللوحة تظهر إنذاراً.'],
   ]},
   { id: 'ls', en: 'Extinguishers & Emergency Lights', ar: 'طفايات الحريق والإنارة الطارئة', items: [
-    ['1', '', 'Fire extinguishers within their expiration date', 'طفايات الحريق ضمن تاريخ الصلاحية', 'Check the label / tag on every extinguisher; none past its expiry or service date. If any are expired, write their locations and dates in the remark.', 'افحص الملصق أو البطاقة على كل طفاية؛ لا توجد طفاية منتهية الصلاحية أو تاريخ الصيانة. إذا وُجدت طفايات منتهية فاكتب مواقعها وتواريخها في الملاحظة.'],
+    ['1', '', 'Fire extinguishers within their expiration date', 'طفايات الحريق ضمن تاريخ الصلاحية', 'Check the label / tag on every extinguisher; none past its expiry or service date. If any are expired, mark NO, enter the expiry date, write where they are and take a photo of the expired extinguisher.', 'افحص الملصق أو البطاقة على كل طفاية؛ لا توجد طفاية منتهية الصلاحية أو تاريخ الصيانة. إذا وُجدت طفايات منتهية فاختر لا وأدخل تاريخ الانتهاء واكتب مكانها وصوّر الطفاية المنتهية.', 'mark', { date: true }],
     ['2', '', 'Exit signs are enough and working', 'لوحات الخروج كافية وتعمل', 'Exit signs at every exit and along the escape routes, clearly visible and lit.', 'لوحات الخروج موجودة عند كل مخرج وعلى طول مسارات الهروب، واضحة ومضاءة.'],
     ['3', '', 'Emergency lights are working', 'الإنارة الطارئة تعمل', 'Press the test button (or switch off the normal supply); the emergency lights come on.', 'اضغط زر الاختبار (أو افصل التغذية العادية)؛ الإنارة الطارئة تضيء.'],
   ]},
-].map(s => ({ ...s, items: s.items.map(r => ({ n: r[0], scope: r[1], en: r[2], ar: r[3], den: r[4], dar: r[5], type: r[6] || 'mark', key: s.id + r[0] })) }));
+].map(s => ({ ...s, items: s.items.map(r => ({ n: r[0], scope: r[1], en: r[2], ar: r[3], den: r[4], dar: r[5], type: r[6] || 'mark', date: !!(r[7] || {}).date, key: s.id + r[0] })) }));
 
 // Scope switches. Each option lists which item scopes it forces to N/A, and the remark printed for them.
 const SCOPES = [
@@ -1855,6 +1856,7 @@ const CORE = (() => {
     model: () => 'Choose addressable or conventional',
     remark: m => `A remark is required for ${m}`,
     photo: () => 'At least one photo is required for NO',
+    date: () => 'Enter the expiry date of the expired extinguisher',
     status: () => 'Tick at least one site status',
     okNo: () => '"System OK, No Comments" cannot be ticked while an item is marked NO',
     notes: () => 'Notes say there are no problems, but an item is marked NO',
@@ -1882,6 +1884,7 @@ const CORE = (() => {
       if (!r.mark) { e[it.key] = M.choose(); continue; }
       if (r.mark === 'NO') anyNo = true;
       if (r.mark !== 'YES' && !(r.remark || '').trim()) { e[it.key] = M.remark(r.mark === 'NA' ? 'N/A' : 'NO'); continue; }
+      if (r.mark === 'NO' && it.date && !r.date) { e[it.key] = M.date(); continue; }
       if (r.mark === 'NO' && !(r.photos || []).length) e[it.key] = M.photo();
     }
     if (!rep.status.length) e.status = M.status();
@@ -1896,6 +1899,9 @@ const CORE = (() => {
     if (!rep.status.includes('absent') && (!(c.name || '').trim() || !c.img)) e['sig.client'] = M.csig();
     return e;
   }
+  const dmy = v => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ''); return m ? `${m[3]}/${m[2]}/${m[1]}` : (v || ''); };
+  // remark text with the expiry date for date items marked NO
+  const remText = (it, r) => [r.mark === 'NO' && it.date && r.date ? `Expired on ${dmy(r.date)}.` : '', sentence(r.remark)].filter(Boolean).join(' ');
   const sentence = s => { s = String(s || '').trim(); return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; };
   // Photos numbered in form order, and the notes lines printed on the report
   function plan(rep) {
@@ -1903,14 +1909,14 @@ const CORE = (() => {
     for (const s of SECTIONS) for (const it of s.items) {
       const r = eff(rep, it, F);
       if (r.forced) continue;
-      for (const id of (r.photos || [])) { photos.push({ id, caption: `${s.en} item ${it.n} - ${sentence(r.remark) || it.en}` }); (refs[it.key] ||= []).push(photos.length); }
-      if (r.mark === 'NO') lines.push(`${s.en}, item ${it.n} - ${it.en}: ${sentence(r.remark).replace(/[.\s]+$/, '')}${refs[it.key] ? ` (Pic ${refs[it.key].join(', ')})` : ''}.`);
+      for (const id of (r.photos || [])) { photos.push({ id, caption: `${s.en} item ${it.n} - ${remText(it, r) || it.en}` }); (refs[it.key] ||= []).push(photos.length); }
+      if (r.mark === 'NO') lines.push(`${s.en}, item ${it.n} - ${it.en}: ${remText(it, r).replace(/[.\s]+$/, '')}${refs[it.key] ? ` (Pic ${refs[it.key].join(', ')})` : ''}.`);
     }
     if (!lines.length) lines.push('All applicable items were inspected and found in good condition.');
     String(rep.notes || '').split('\n').map(x => x.trim()).filter(Boolean).forEach(x => lines.push(sentence(x)));
     return { photos, refs, lines: lines.map((x, i) => `${i + 1}- ${x}`), forced: F };
   }
-  return { EN, eff, checkForm, checkSign, plan, visibleScopes, sentence };
+  return { EN, eff, checkForm, checkSign, plan, visibleScopes, sentence, remText };
 })();
 
 const DOCX = (() => {
@@ -1965,7 +1971,7 @@ const DOCX = (() => {
       ];
       for (const it of s.items) {
         const r = CORE.eff(rep, it, plan.forced), refs = plan.refs[it.key];
-        const rem = [CORE.sentence(r.remark), refs ? `(Pic ${refs.join(', ')})` : ''].filter(Boolean).join(' ');
+        const rem = [CORE.remText(it, r), refs ? `(Pic ${refs.join(', ')})` : ''].filter(Boolean).join(' ');
         const marks = it.type === 'model' && r.mark !== 'NA'
           ? [tc(p(r.model ? `${r.model} / ${(MODELS.find(m => m.v === r.model) || {}).ar || ''}` : '', { b: true, sz: 16, jc: 'center' }), cw[3] + cw[4] + cw[5], { span: 3 })]
           : ['YES', 'NO', 'NA'].map((m, i) => tc(r.mark === m ? (m === 'NO' ? p('✖', { b: true, sz: 17, jc: 'center', color: RED, font: 'Segoe UI Symbol' }) : TICK(true)) : '', cw[3 + i]));
@@ -2050,7 +2056,7 @@ const AR = {
   'In MSGC scope': 'ضمن نطاق MSGC', 'Building / mall owned': 'ملك المبنى / المول', 'No fire pumps at site': 'لا توجد مضخات', 'Installed': 'موجودة', 'Not installed': 'غير موجودة', 'No fire alarm system': 'لا يوجد نظام إنذار',
   'set by scope': 'محدد حسب النطاق', 'Set by scope. Change the scope above to edit this item.': 'محدد حسب النطاق. غيّر النطاق في الأعلى لتعديل هذا البند.',
   'YES': 'نعم', 'NO': 'لا', 'N/A': 'لا ينطبق', 'Addressable': 'ادرسبل', 'Conventional': 'عادي',
-  'What is wrong? (required)': 'ما المشكلة؟ (إلزامي)', 'Why? (required)': 'لماذا؟ (إلزامي)', 'Remark (optional)': 'ملاحظة (اختياري)', '+ remark / photo': '+ ملاحظة / صورة',
+  'What is wrong? (required)': 'ما المشكلة؟ (إلزامي)', 'Why? (required)': 'لماذا؟ (إلزامي)', 'Remark (optional)': 'ملاحظة (اختياري)', 'Expiry date (required)': 'تاريخ الانتهاء (إلزامي)', 'Where is the expired extinguisher? (required)': 'أين الطفاية المنتهية؟ (إلزامي)', '+ remark / photo': '+ ملاحظة / صورة',
   'Camera': 'الكاميرا', 'Gallery': 'المعرض', 'photo required': 'الصورة إلزامية', 'Remove photo': 'حذف الصورة',
   'Site Status': 'حالة الموقع', 'Notes': 'الملاحظات', '(optional, one per line)': '(اختياري، ملاحظة في كل سطر)', 'Anything else the client should know': 'أي ملاحظات أخرى يجب أن يعرفها العميل',
   'Notes printed on the report': 'الملاحظات التي ستُطبع في التقرير', '(written from the marks)': '(تُكتب من العلامات)',
@@ -2079,7 +2085,7 @@ const L2 = o => isAr() ? o.ar : o.en;           // object with en / ar
 const applyLang = () => { document.documentElement.lang = LANG; document.documentElement.dir = isAr() ? 'rtl' : 'ltr'; };
 const M_AR = {
   req: f => `${t(f)}: مطلوب`, scope: f => `حدد: ${t(f)}`, choose: () => 'اختر نعم أو لا أو لا ينطبق', model: () => 'اختر ادرسبل أو عادي',
-  remark: m => `الملاحظة إلزامية عند اختيار "${t(m)}"`, photo: () => 'صورة واحدة على الأقل إلزامية عند اختيار "لا"', status: () => 'اختر حالة واحدة على الأقل للموقع',
+  remark: m => `الملاحظة إلزامية عند اختيار "${t(m)}"`, photo: () => 'صورة واحدة على الأقل إلزامية عند اختيار "لا"', date: () => 'أدخل تاريخ انتهاء الطفاية المنتهية', status: () => 'اختر حالة واحدة على الأقل للموقع',
   okNo: () => 'لا يمكن اختيار "الموقع جيد ولا يوجد ملاحظات" مع وجود بند "لا"', notes: () => 'الملاحظات تذكر عدم وجود مشاكل، لكن يوجد بند "لا"',
   tsig: () => 'اسم الفني وتوقيعه مطلوبان', csig: () => 'اسم العميل وتوقيعه مطلوبان (أو اختر "المسئول غير موجود")',
 };
@@ -2258,8 +2264,9 @@ function itemHTML(r, s, it, F, errs, lk) {
     const opts = it.type === 'model' ? [...MODELS.map(m => ['M:' + m.v, t(m.v), 's-yes', e.mark !== 'NA' && e.model === m.v]), ['NA', t('N/A'), 's-na', e.mark === 'NA']] : [['YES', t('YES'), 's-yes', e.mark === 'YES'], ['NO', t('NO'), 's-no', e.mark === 'NO'], ['NA', t('N/A'), 's-na', e.mark === 'NA']];
     x = `<div class="seg">${opts.map(o => `<button class="${o[2]} ${o[3] ? 'on' : ''}" data-mark="${o[0]}" data-k="${it.key}" ${lk ? 'disabled' : ''}>${h(o[1])}</button>`).join('')}</div>`;
     if (e.mark === 'NO' || e.mark === 'NA' || raw.open) {
-      x += `<div class="extra"><textarea dir="auto" data-rem="${it.key}" ${lk ? 'disabled' : ''} placeholder="${e.mark === 'NO' ? t('What is wrong? (required)') : e.mark === 'NA' ? t('Why? (required)') : t('Remark (optional)')}">${h(raw.remark || '')}</textarea>`;
-      if (CHIPS[e.mark] && !lk) x += `<div class="chips">${CHIPS[e.mark].map(c => `<button data-chip="${h(c)}" data-k="${it.key}">${h(t(c))}</button>`).join('')}</div>`;
+      const dt = it.date && e.mark === 'NO';
+      x += `<div class="extra">${dt ? `<label class="kv datef"><span class="lbl">${t('Expiry date (required)')}</span><input type="date" data-date="${it.key}" value="${h(raw.date || '')}" ${lk ? 'disabled' : ''}></label>` : ''}<textarea dir="auto" data-rem="${it.key}" ${lk ? 'disabled' : ''} placeholder="${dt ? t('Where is the expired extinguisher? (required)') : e.mark === 'NO' ? t('What is wrong? (required)') : e.mark === 'NA' ? t('Why? (required)') : t('Remark (optional)')}">${h(raw.remark || '')}</textarea>`;
+      if (CHIPS[e.mark] && !lk && !dt) x += `<div class="chips">${CHIPS[e.mark].map(c => `<button data-chip="${h(c)}" data-k="${it.key}">${h(t(c))}</button>`).join('')}</div>`;
       x += `<div class="photos">${(raw.photos || []).map((id, i) => mem.photos[id] ? `<span class="ph"><img src="${mem.photos[id].data}" alt="">${lk ? '' : `<button data-delph="${it.key}" data-i="${i}" aria-label="${t('Remove photo')}">×</button>`}</span>` : '').join('')}
         ${lk ? '' : `<label class="addph ${e.mark === 'NO' ? '' : 'opt'}">📷 ${t('Camera')}<input type="file" accept="image/*" capture="environment" data-ph="${it.key}" hidden></label><label class="addph opt">${t('Gallery')}<input type="file" accept="image/*" multiple data-ph="${it.key}" hidden></label>${e.mark === 'NO' ? `<span class="muted">${t('photo required')}</span>` : ''}`}</div></div>`;
     } else if (e.mark === 'YES' && !lk) x += `<button class="more" data-open="${it.key}">${t('+ remark / photo')}</button>`;
@@ -2371,6 +2378,7 @@ app.addEventListener('input', e => {
   const wasOk = !Object.keys(CORE.checkForm(r)).length;
   if (el.dataset.info) r.info[el.dataset.info] = el.value;
   else if (el.dataset.rem) (r.items[el.dataset.rem] ||= {}).remark = el.value;
+  else if (el.dataset.date) (r.items[el.dataset.date] ||= {}).date = el.value;
   else if (el.hasAttribute('data-notes')) r.notes = el.value;
   else if (el.dataset.sname) (r.sig[el.dataset.sname] ||= {}).name = el.value;
   else return;
