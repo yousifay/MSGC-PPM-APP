@@ -1232,7 +1232,7 @@ const DOCX = (() => {
 if (typeof module !== 'undefined') module.exports = { CORE, DOCX };
 </script>
 <script>(() => {
-const APP_VERSION = '1.7';
+const APP_VERSION = '1.8';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1798,6 +1798,11 @@ const SECTIONS = [
     ['9', 'alarm', 'Break glass is working', 'الكواسر تعمل بحالة جيدة', 'Operate a call point with the test key; the panel goes into alarm.', 'شغّل كاسر زجاج بمفتاح الاختبار؛ اللوحة تدخل في وضع الإنذار.'],
     ['10', 'alarm', 'Detector is working', 'الكواشف تعمل بحالة جيدة', 'Test detectors with test smoke / heat; the panel shows an alarm.', 'اختبر الكواشف بدخان أو حرارة الاختبار؛ اللوحة تظهر إنذاراً.'],
   ]},
+  { id: 'ls', en: 'Extinguishers & Emergency Lights', ar: 'طفايات الحريق والإنارة الطارئة', items: [
+    ['1', '', 'Fire extinguishers within their expiration date', 'طفايات الحريق ضمن تاريخ الصلاحية', 'Check the label / tag on every extinguisher; none past its expiry or service date. If any are expired, write their locations and dates in the remark.', 'افحص الملصق أو البطاقة على كل طفاية؛ لا توجد طفاية منتهية الصلاحية أو تاريخ الصيانة. إذا وُجدت طفايات منتهية فاكتب مواقعها وتواريخها في الملاحظة.'],
+    ['2', '', 'Exit signs are enough and working', 'لوحات الخروج كافية وتعمل', 'Exit signs at every exit and along the escape routes, clearly visible and lit.', 'لوحات الخروج موجودة عند كل مخرج وعلى طول مسارات الهروب، واضحة ومضاءة.'],
+    ['3', '', 'Emergency lights are working', 'الإنارة الطارئة تعمل', 'Press the test button (or switch off the normal supply); the emergency lights come on.', 'اضغط زر الاختبار (أو افصل التغذية العادية)؛ الإنارة الطارئة تضيء.'],
+  ]},
 ].map(s => ({ ...s, items: s.items.map(r => ({ n: r[0], scope: r[1], en: r[2], ar: r[3], den: r[4], dar: r[5], type: r[6] || 'mark', key: s.id + r[0] })) }));
 
 // Scope switches. Each option lists which item scopes it forces to N/A, and the remark printed for them.
@@ -1964,9 +1969,9 @@ const DOCX = (() => {
         const marks = it.type === 'model' && r.mark !== 'NA'
           ? [tc(p(r.model ? `${r.model} / ${(MODELS.find(m => m.v === r.model) || {}).ar || ''}` : '', { b: true, sz: 16, jc: 'center' }), cw[3] + cw[4] + cw[5], { span: 3 })]
           : ['YES', 'NO', 'NA'].map((m, i) => tc(r.mark === m ? (m === 'NO' ? p('✖', { b: true, sz: 17, jc: 'center', color: RED, font: 'Segoe UI Symbol' }) : TICK(true)) : '', cw[3 + i]));
-        rows.push(tr([tc(p(it.n, { b: true, sz: 15, jc: 'center' }), cw[0]), tc(p(it.en, { sz: 15 }), cw[1]), tc(pa(it.ar, { sz: 16 }), cw[2]), ...marks, tc(p(rem, { sz: 14, color: r.mark === 'NO' ? RED : r.forced ? '595959' : undefined }), cw[6])], { h: 240 }));
+        rows.push(tr([tc(p(it.n, { b: true, sz: 15, jc: 'center' }), cw[0]), tc(p(it.en, { sz: 15 }), cw[1]), tc(pa(it.ar, { sz: 15 }), cw[2]), ...marks, tc(p(rem, { sz: 14, color: r.mark === 'NO' ? RED : r.forced ? '595959' : undefined }), cw[6])], { h: 220 }));
       }
-      body += gap(6) + tbl(cw, rows);
+      body += gap(4) + tbl(cw, rows);
     }
 
     // Site status
@@ -1974,25 +1979,25 @@ const DOCX = (() => {
     const sCell = (s, i) => tc(para(BOX(st.includes(s.v)) + run(s.en, { sz: 16, b: st.includes(s.v) })) + pa(s.ar, { sz: 15 }), sw[i]);
     const srows = [tr([tc(para(run('Site Status', { b: true, sz: 18 })), sw[0], { fill: H }), tc('', sw[1], { fill: H }), tc(pa('حالة الموقع', { b: true, sz: 18 }), sw[2], { fill: H })])];
     for (let i = 0; i < STATUS.length; i += 3) srows.push(tr([0, 1, 2].map(j => STATUS[i + j] ? sCell(STATUS[i + j], j) : tc('', sw[j]))));
-    body += gap(6) + tbl(sw, srows);
+    body += gap(4) + tbl(sw, srows);
 
     // Notes
-    body += gap(6) + tbl([W / 2, W / 2], [
+    body += gap(4) + tbl([W / 2, W / 2], [
       tr([tc(para(run('Notes', { b: true, sz: 19 })), W / 2, { fill: H }), tc(pa('الملاحظات', { b: true, sz: 19 }), W / 2, { fill: H })]),
-      tr([tc(plan.lines.map(l => p(l, { b: true, sz: 16, color: RED, after: 30, jc: isAr(l) ? 'right' : 'left' })).join(''), W, { span: 2, va: 'top' })], { h: 380 }),
+      tr([tc(plan.lines.map(l => p(l, { b: true, sz: 16, color: RED, after: 30, jc: isAr(l) ? 'right' : 'left' })).join(''), W, { span: 2, va: 'top' })], { h: 300 }),
     ]);
 
-    // Signatures
-    const gw = [1900, 3000]; gw.push(W - gw[0] - gw[1]);
-    const sigCell = (s, who) => {
-      if (s) { const rid = addMedia(`sig_${who}.png`, s.bytes); const [cx, cy] = fit(s.w, s.h, Math.round((gw[2] - 300) * EMU), 380000); return tc(para(img(rid, cx, cy), { jc: 'center' }) + (s.at ? p(`Signed ${s.at}`, { sz: 12, color: '808080', jc: 'center' }) : ''), gw[2]); }
-      return tc(p(who === 'client' && rep.status.includes('absent') ? 'Responsible is not available / المسئول غير موجود' : '', { sz: 16, jc: 'center', color: '595959' }), gw[2]);
+    // Signatures: inspector and client side by side (name + signature each)
+    const hw = W / 2, gw = [1800, hw - 1800, 1800, hw - 1800];
+    const sigCell = (s, who, w) => {
+      if (s) { const rid = addMedia(`sig_${who}.png`, s.bytes); const [cx, cy] = fit(s.w, s.h, Math.round((w - 300) * EMU), 380000); return tc(para(img(rid, cx, cy), { jc: 'center' }) + (s.at ? p(`Signed ${s.at}`, { sz: 12, color: '808080', jc: 'center' }) : ''), w); }
+      return tc(p(who === 'client' && rep.status.includes('absent') ? 'Responsible is not available / المسئول غير موجود' : '', { sz: 16, jc: 'center', color: '595959' }), w);
     };
     const T = rep.sig.tech || {}, C = rep.sig.client || {};
-    body += gap(6) + tbl(gw, [
-      tr([tc(p('', { sz: 2 }), gw[0], { fill: G }), tc(para(run('Name / ', { b: true, sz: 17 }) + run('الاسم', { b: true, sz: 17 }), { jc: 'center' }), gw[1], { fill: G }), tc(para(run('Signature / ', { b: true, sz: 17 }) + run('التوقيع', { b: true, sz: 17 }), { jc: 'center' }), gw[2], { fill: G })]),
-      tr([L('Inspector', 'الفني', gw[0]), V(T.name || '', gw[1], { jc: 'center' }), sigCell(sigs.tech, 'tech')], { h: 560 }),
-      tr([L('Client', 'العميل', gw[0]), V(C.name || '', gw[1], { jc: 'center' }), sigCell(sigs.client, 'client')], { h: 560 }),
+    const hd = (en, ar) => tc(para(run(`${en} / `, { b: true, sz: 17 }) + run(ar, { b: true, sz: 17 }), { jc: 'center' }), hw, { span: 2, fill: G });
+    body += gap(4) + tbl(gw, [
+      tr([hd('Inspector', 'الفني'), hd('Client', 'العميل')]),
+      tr([V(T.name || '', gw[0], { jc: 'center' }), sigCell(sigs.tech, 'tech', gw[1]), V(C.name || '', gw[2], { jc: 'center' }), sigCell(sigs.client, 'client', gw[3])], { h: 520 }),
     ]);
 
     // Photos
@@ -2002,7 +2007,7 @@ const DOCX = (() => {
       const prow = []; for (let i = 0; i < cells.length; i += 2) prow.push(tr([cells[i], cells[i + 1] || tc('', colW)]));
       body += `<w:p><w:pPr><w:pageBreakBefore/><w:spacing w:before="0" w:after="80"/></w:pPr>${run('PHOTOGRAPHS / الصور', { b: true, sz: 20 })}</w:p>` + tbl([colW, colW], prow);
     }
-    body += p(`Generated by the MSGC PPM app - report ${rep.id}`, { sz: 12, color: '808080', before: 80 });
+    body += p(`Generated by the MSGC PPM app - report ${rep.id}`, { sz: 12, color: '808080', before: 20 });
 
     const hdr = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr ${NS}>${para(img('rIdLogo', ...fit(brand.logo.w, brand.logo.h, 1500000, 480000)), { jc: 'right' })}</w:hdr>`;
     const ftr = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr ${NS}>${para(img('rIdFootImg', ...fit(brand.footer.w, brand.footer.h, Math.round(W * EMU), 2000000)), { jc: 'center' })}</w:ftr>`;
