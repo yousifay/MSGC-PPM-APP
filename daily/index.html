@@ -151,6 +151,8 @@ table.mp{width:100%;border-collapse:collapse}table.mp th,table.mp td{padding:6px
 [data-dim]{opacity:.6}
 html[lang=ur] body{font-family:"Noto Nastaliq Urdu","Noto Naskh Arabic","Jameel Noori Nastaleeq",Tahoma,sans-serif;line-height:1.9}
 @media (max-width:520px){.step{gap:2px}.step button{width:32px;height:38px;font-size:18px}.step input{width:40px;height:38px;font-size:15px}table.mp th,table.mp td{padding:4px 2px}table.mp td:first-child{font-size:14px}}
+.matrow{border:1px solid var(--line);border-radius:12px;padding:4px 12px 10px;margin:0 0 10px;background:#FCFCFD}
+.qty select.unitsel{width:auto;min-width:90px;flex:0 0 auto}
 </style>
 </head>
 <body class="daily">
@@ -280,10 +282,16 @@ const CORE = (() => {
     qty: () => 'Enter the quantity done today',
     status: () => 'Choose Completed or In progress',
     photo: () => 'Add at least one photo of the work',
+    mat: () => 'Write the material and the quantity',
+    matDate: d => `Materials must be requested at least 2 days ahead: choose ${d} or later`,
+    enough: () => 'Say if there is enough material for tomorrow\'s plan',
+    missing: () => 'Write which materials are missing for tomorrow',
   };
   const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) ? n : 0; };
   const dmy = v => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ''); return m ? `${m[3]}/${m[2]}/${m[1]}` : (v || ''); };
   const sentence = s => { s = String(s || '').trim(); return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; };
+  const addDays = (iso, n) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); if (!m) return ''; const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + n)); return d.toISOString().slice(0, 10); };
+  const LEAD = 2;   // materials are requested at least 2 days before they are needed
   const mpTotal = r => ['ff', 'fa'].reduce((a, s) => a + num(r.manpower[s].tech) + num(r.manpower[s].help), 0);
   function checkEntry(e, M) {
     M = M || EN; const a = ACTS[e.act];
@@ -305,6 +313,15 @@ const CORE = (() => {
       if (!r.entries.length) e.entries = M.none();
       for (const x of r.entries) { const m = checkEntry(x, M); if (m) e['e.' + x.id] = m; }
     }
+    const earliest = addDays(r.info.date, LEAD);
+    for (const x of r.matReq || []) {
+      if (!String(x.item || '').trim() || !(num(x.qty) > 0)) e['m.' + x.id] = M.mat();
+      else if (!x.by || (earliest && x.by < earliest)) e['m.' + x.id] = M.matDate(dmy(earliest));
+    }
+    if ((r.plan || []).length) {
+      if (!r.enough) e.enough = M.enough();
+      else if (r.enough === 'no' && !String(r.missing || '').trim()) e.enough = M.missing();
+    }
     return e;
   }
   const actName = x => { const a = ACTS[x.act]; return a ? (a.other ? sentence(x.other) || a.en : a.en) : ''; };
@@ -317,7 +334,7 @@ const CORE = (() => {
     for (const x of list) for (const id of (x.photos || [])) { photos.push({ id, caption: `${SYSTEMS[x.sys].short} - ${actName(x)} - ${where(x)}` }); (refs[x.id] ||= []).push(photos.length); }
     return { list, photos, refs };
   }
-  return { EN, num, dmy, sentence, mpTotal, check, checkEntry, plan, actName, unitOf, where };
+  return { EN, num, dmy, addDays, LEAD, sentence, mpTotal, check, checkEntry, plan, actName, unitOf, where };
 })();
 
 const DOCX = (() => {
@@ -326,8 +343,12 @@ const DOCX = (() => {
   const G = 'D9D9D9', H = 'BFBFBF', RED = 'C00000', GRN = '1E7A3C', EMU = 635;
   const isRtl = t => /[؀-ۿ]/.test(t);
   const run = (t, o = {}) => `<w:r><w:rPr>${o.b ? '<w:b/><w:bCs/>' : ''}${o.color ? `<w:color w:val="${o.color}"/>` : ''}<w:sz w:val="${o.sz || 18}"/><w:szCs w:val="${o.sz || 18}"/>${isRtl(t) ? '<w:rtl/>' : ''}</w:rPr><w:t xml:space="preserve">${esc(t)}</w:t></w:r>`;
-  const para = (inner, o = {}) => `<w:p><w:pPr>${o.keep ? '<w:keepNext/>' : ''}<w:spacing w:before="${o.before || 0}" w:after="${o.after ?? 0}"/><w:jc w:val="${o.jc || 'left'}"/></w:pPr>${inner}</w:p>`;
+  const para = (inner, o = {}) => `<w:p><w:pPr>${o.keep ? '<w:keepNext/>' : ''}${o.rtl ? '<w:bidi/>' : ''}<w:spacing w:before="${o.before || 0}" w:after="${o.after ?? 0}"/><w:jc w:val="${o.jc || 'left'}"/></w:pPr>${inner}</w:p>`;
   const p = (t, o = {}) => para(run(t, o), o);
+  // free text typed by the team (English or Arabic): Arabic lines are right-to-left
+  const pt = (t, o = {}) => isRtl(t) ? para(run(t, o), { ...o, rtl: true, jc: 'right' }) : p(t, o);
+  const lines = s => String(s || '').split('\n').map(x => x.trim()).filter(Boolean).map(CORE.sentence);
+  const numbered = (arr, o) => arr.map((x, i) => pt(`${i + 1}- ${x}`, { after: 20, ...o })).join('');
   const gap = (h = 6) => `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="${h * 20}" w:lineRule="exact"/></w:pPr><w:r><w:rPr><w:sz w:val="2"/></w:rPr></w:r></w:p>`;
   const tc = (c, w, o = {}) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${o.span ? `<w:gridSpan w:val="${o.span}"/>` : ''}${o.fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${o.fill}"/>` : ''}<w:vAlign w:val="${o.va || 'center'}"/></w:tcPr>${c || '<w:p/>'}</w:tc>`;
   const tr = (cells, o = {}) => `<w:tr><w:trPr><w:cantSplit/>${o.h ? `<w:trHeight w:val="${o.h}" w:hRule="atLeast"/>` : ''}${o.header ? '<w:tblHeader/>' : ''}</w:trPr>${cells.join('')}</w:tr>`;
@@ -381,15 +402,15 @@ const DOCX = (() => {
       const rows = [tr(['No.', 'System', 'Activity', 'Location', 'Qty', 'Status', 'Remarks / Photos'].map((x, i) => tc(p(x, { b: true, sz: 16, jc: 'center' }), cw[i], { fill: G })), { header: true })];
       plan.list.forEach((x, i) => {
         const refs = plan.refs[x.id], st = STATUSES[x.status];
-        const rem = [CORE.sentence(x.remark), refs ? `(Pic ${refs.join(', ')})` : ''].filter(Boolean).join(' ');
+        const rem = (x.remark ? pt(CORE.sentence(x.remark), { sz: 15 }) : '') + (refs ? p(`(Pic ${refs.join(', ')})`, { sz: 15 }) : '');
         rows.push(tr([
           tc(p(String(i + 1), { sz: 16, jc: 'center' }), cw[0]),
           tc(p(SYSTEMS[x.sys].short, { b: true, sz: 16, jc: 'center' }), cw[1]),
-          tc(p(CORE.actName(x), { sz: 16 }), cw[2]),
-          tc(p(CORE.where(x), { sz: 16 }), cw[3]),
+          tc(pt(CORE.actName(x), { sz: 16 }), cw[2]),
+          tc(pt(CORE.where(x), { sz: 16 }), cw[3]),
           tc(p(`${fmtQty(x.qty)} ${CORE.unitOf(x)}`, { b: true, sz: 16, jc: 'center' }), cw[4]),
           tc(p(st ? st.en : '', { b: true, sz: 16, jc: 'center', color: x.status === 'done' ? GRN : undefined }), cw[5]),
-          tc(p(rem, { sz: 15 }), cw[6]),
+          tc(rem, cw[6]),
         ], { h: 300 }));
       });
       body += tbl(cw, rows);
@@ -397,20 +418,26 @@ const DOCX = (() => {
 
     // Problems
     const iss = ISSUES.filter(x => (r.issues || []).includes(x.id)).map(x => x.en);
-    const issLines = [...iss.map(x => x + '.'), ...String(r.issueText || '').split('\n').map(x => x.trim()).filter(Boolean).map(CORE.sentence)];
-    body += gap() + tbl([W], [tr([head('3. PROBLEMS / OBSTACLES')]), tr([tc((issLines.length ? issLines.map((x, i) => p(`${i + 1}- ${x}`, { sz: 17, b: true, color: RED, after: 20, jc: isRtl(x) ? 'right' : 'left' })) .join('') : p('No problems reported.', { sz: 17 })), W)], { h: 300 })]);
+    const issLines = [...iss.map(x => x + '.'), ...lines(r.issueText)];
+    body += gap() + tbl([W], [tr([head('3. PROBLEMS / OBSTACLES')]), tr([tc((issLines.length ? numbered(issLines, { sz: 17, b: true, color: RED }) : p('No problems reported.', { sz: 17 })), W)], { h: 300 })]);
 
-    // Materials and plan
-    const mat = String(r.materials || '').split('\n').map(x => x.trim()).filter(Boolean).map(CORE.sentence);
+    // Material request (at least 2 days ahead)
+    const req = (r.matReq || []).filter(x => String(x.item || '').trim());
+    body += gap() + tbl([W], [tr([head(`4. MATERIAL REQUEST (required at least ${CORE.LEAD} days ahead)`)])]);
+    if (req.length) {
+      const mw = [500, 5466, 2000]; mw.push(W - mw.reduce((a, b) => a + b, 0));
+      body += tbl(mw, [tr(['No.', 'Material', 'Quantity', 'Required on site by'].map((x, i) => tc(p(x, { b: true, sz: 16, jc: 'center' }), mw[i], { fill: G })), { header: true }),
+        ...req.map((x, i) => tr([tc(p(String(i + 1), { sz: 16, jc: 'center' }), mw[0]), tc(pt(CORE.sentence(x.item), { sz: 16 }), mw[1]), tc(p(`${fmtQty(x.qty)} ${x.unit && UNITS[x.unit] ? UNITS[x.unit].en : ''}`, { b: true, sz: 16, jc: 'center' }), mw[2]), tc(p(CORE.dmy(x.by), { b: true, sz: 16, jc: 'center' }), mw[3])], { h: 280 }))]);
+    } else body += tbl([W], [tr([tc(p('No material requested.', { sz: 17 }), W)])]);
+
+    // Plan for tomorrow + material availability
     const planL = (r.plan || []).filter(x => ACTS[x.act]).map(x => `${SYSTEMS[x.sys].short} - ${CORE.actName(x)}${x.floor && FLOOR[x.floor] ? ' - ' + FLOOR[x.floor].en : ''}`);
-    const hw = W / 2;
-    body += gap() + tbl([hw, hw], [
-      tr([tc(p('4. MATERIALS REQUIRED', { b: true, sz: 20 }), hw, { fill: H }), tc(p('5. PLAN FOR TOMORROW', { b: true, sz: 20 }), hw, { fill: H })]),
-      tr([tc((mat.length ? mat.map((x, i) => p(`${i + 1}- ${x}`, { sz: 17, after: 20, jc: isRtl(x) ? 'right' : 'left' })).join('') : p('None.', { sz: 17 })), hw, { va: 'top' }),
-        tc((planL.length ? planL.map((x, i) => p(`${i + 1}- ${x}`, { sz: 17, after: 20 })).join('') : p('-', { sz: 17 })), hw, { va: 'top' })], { h: 300 }),
-    ]);
-    const notes = String(r.notes || '').split('\n').map(x => x.trim()).filter(Boolean).map(CORE.sentence);
-    if (notes.length) body += gap() + tbl([W], [tr([head('6. NOTES')]), tr([tc(notes.map((x, i) => p(`${i + 1}- ${x}`, { sz: 17, after: 20, jc: isRtl(x) ? 'right' : 'left' })).join(''), W)])]);
+    let avail = '';
+    if (planL.length) avail = r.enough === 'yes' ? p('Material for tomorrow\'s plan: AVAILABLE on site.', { b: true, sz: 17, color: GRN, before: 60 })
+      : r.enough === 'no' ? p('Material for tomorrow\'s plan: NOT ENOUGH. Missing:', { b: true, sz: 17, color: RED, before: 60 }) + lines(r.missing).map(x => pt(x, { b: true, sz: 17, color: RED })).join('') : '';
+    body += gap() + tbl([W], [tr([head('5. PLAN FOR TOMORROW')]), tr([tc((planL.length ? numbered(planL, { sz: 17 }) : p('-', { sz: 17 })) + avail, W, { va: 'top' })], { h: 300 })]);
+    const notes = lines(r.notes);
+    if (notes.length) body += gap() + tbl([W], [tr([head('6. NOTES')]), tr([tc(numbered(notes, { sz: 17 }), W)])]);
 
     // Sign-off boxes (signed on paper)
     const w3 = Math.floor(W / 3), s3 = [w3, w3, W - 2 * w3];
@@ -455,7 +482,7 @@ const b64bytes = b => { const s = atob(b); const u = new Uint8Array(s.length); f
 const BRAND = { logo: { ...ASSETS.logo, bytes: b64bytes(ASSETS.logo.b64) }, footer: { ...ASSETS.footer, bytes: b64bytes(ASSETS.footer.b64) } };
 const pad2 = n => String(n).padStart(2, '0');
 const isoToday = () => { const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
-const APP_VERSION = '1.0';
+const APP_VERSION = '1.1';
 
 // ---------- language: English / Arabic / Urdu ----------
 // 'English': ['Arabic', 'Urdu']
@@ -480,28 +507,39 @@ const TR = {
   'Manpower on site': ['العمالة في الموقع', 'سائٹ پر افرادی قوت'], 'Technicians': ['فنيون', 'ٹیکنیشن'], 'Helpers': ['مساعدون', 'ہیلپر'], 'Total': ['الإجمالي', 'کل'],
   'No work today': ['لا يوجد عمل اليوم', 'آج کوئی کام نہیں'], 'Why was there no work?': ['لماذا لم يتم العمل؟', 'کام کیوں نہیں ہوا؟'],
   'Work done today': ['الأعمال المنجزة اليوم', 'آج کا کیا گیا کام'], 'Work': ['عمل', 'کام'], '+ Add work': ['+ إضافة عمل', '+ کام شامل کریں'],
-  'Activity': ['النشاط', 'سرگرمی'], 'Choose…': ['اختر…', 'منتخب کریں…'], 'Describe the work (in English)': ['صف العمل (بالإنجليزية)', 'کام کی تفصیل (انگریزی میں)'], 'Unit': ['الوحدة', 'یونٹ'],
+  'Activity': ['النشاط', 'سرگرمی'], 'Choose…': ['اختر…', 'منتخب کریں…'], 'Describe the work': ['صف العمل', 'کام کی تفصیل لکھیں'], 'Unit': ['الوحدة', 'یونٹ'],
   'Floor / area': ['الدور / المنطقة', 'منزل / جگہ'], 'Zone / room / grid (optional)': ['المنطقة / الغرفة / المحور (اختياري)', 'زون / کمرہ / گرڈ (اختیاری)'],
   'Quantity done today': ['الكمية المنجزة اليوم', 'آج کی مقدار'], 'Status': ['الحالة', 'حالت'],
   'Photos of the work': ['صور العمل', 'کام کی تصاویر'], 'photo required': ['الصورة إلزامية', 'تصویر لازمی ہے'], 'Camera': ['الكاميرا', 'کیمرہ'], 'Gallery': ['المعرض', 'گیلری'], 'Remove photo': ['حذف الصورة', 'تصویر ہٹائیں'],
-  'Remark (optional, in English)': ['ملاحظة (اختياري، بالإنجليزية)', 'ریمارک (اختیاری، انگریزی میں)'],
+  'Remark (optional)': ['ملاحظة (اختياري)', 'ریمارک (اختیاری)'],
   'Delete': ['حذف', 'حذف کریں'], 'Tap again to delete': ['اضغط مرة أخرى للحذف', 'حذف کرنے کے لیے دوبارہ دبائیں'],
-  'Problems / obstacles': ['المشاكل / العوائق', 'مسائل / رکاوٹیں'], 'Details (optional, in English)': ['التفاصيل (اختياري، بالإنجليزية)', 'تفصیل (اختیاری، انگریزی میں)'],
-  'Materials required': ['المواد المطلوبة', 'درکار میٹریل'], 'One per line, in English. e.g. 1" pipe 30 m': ['سطر لكل مادة، بالإنجليزية. مثال: 1" pipe 30 m', 'ہر لائن میں ایک، انگریزی میں۔ مثال: 1" pipe 30 m'],
+  'Problems / obstacles': ['المشاكل / العوائق', 'مسائل / رکاوٹیں'], 'Details (optional)': ['التفاصيل (اختياري)', 'تفصیل (اختیاری)'],
   'Plan for tomorrow': ['خطة الغد', 'کل کا منصوبہ'], '+ Add': ['+ إضافة', '+ شامل کریں'],
-  'Notes': ['ملاحظات', 'نوٹس'], 'Optional, in English': ['اختياري، بالإنجليزية', 'اختیاری، انگریزی میں'],
+  'Notes': ['ملاحظات', 'نوٹس'], 'Optional': ['اختياري', 'اختیاری'],
   'Report': ['التقرير', 'رپورٹ'], 'Word report (English)': ['تقرير Word (بالإنجليزية)', 'Word رپورٹ (انگریزی)'], 'Backup file': ['ملف النسخة الاحتياطية', 'بیک اپ فائل'],
   'Mark as sent': ['تحديد كمُرسل', 'بھیجی گئی نشان لگائیں'], 'Marked as sent': ['تم تحديده كمُرسل', 'بھیجی گئی'],
   'still need attention': ['بنود تحتاج استكمال', 'چیزیں ابھی باقی ہیں'], 'Show what is missing': ['عرض الناقص', 'باقی چیزیں دکھائیں'],
   'Everything is filled in. Download the Word report and send it to the office.': ['كل البيانات مكتملة. نزّل تقرير Word وأرسله للمكتب.', 'سب کچھ مکمل ہے۔ Word رپورٹ ڈاؤن لوڈ کریں اور دفتر بھیجیں۔'],
-  'Typed text is printed in the report exactly as written — write it in English.': ['النص المكتوب يُطبع في التقرير كما هو — اكتبه بالإنجليزية.', 'لکھا ہوا متن رپورٹ میں ویسا ہی چھپتا ہے — انگریزی میں لکھیں۔'],
+  'Remarks and notes can be written in Arabic or English. They are printed in the report as typed; everything else prints in English.': ['يمكن كتابة الملاحظات بالعربية أو الإنجليزية، وتُطبع في التقرير كما كُتبت؛ وباقي التقرير يُطبع بالإنجليزية.', 'ریمارکس اور نوٹس عربی یا انگریزی میں لکھے جا سکتے ہیں۔ یہ رپورٹ میں ویسے ہی چھپتے ہیں؛ باقی رپورٹ انگریزی میں ہوتی ہے۔'],
   'Delete report': ['حذف التقرير', 'رپورٹ حذف کریں'], 'Tap again to delete this report and its photos': ['اضغط مرة أخرى لحذف التقرير وصوره', 'رپورٹ اور اس کی تصاویر حذف کرنے کے لیے دوبارہ دبائیں'],
   'Building report…': ['جارٍ إعداد التقرير…', 'رپورٹ تیار ہو رہی ہے…'], 'Building backup…': ['جارٍ إعداد النسخة الاحتياطية…', 'بیک اپ تیار ہو رہا ہے…'],
   'Failed: ': ['فشل: ', 'ناکام: '], 'Could not save: ': ['تعذر الحفظ: ', 'محفوظ نہیں ہو سکا: '], 'Could not read that image': ['تعذرت قراءة الصورة', 'تصویر نہیں پڑھی جا سکی'],
   'Report restored from backup': ['تم استرجاع التقرير', 'رپورٹ واپس آ گئی'], 'Nothing to back up': ['لا يوجد ما يُنسخ', 'بیک اپ کے لیے کچھ نہیں'],
   'Saved on this device as you go.': ['يتم الحفظ على هذا الجهاز أولاً بأول.', 'ساتھ ساتھ اس ڈیوائس پر محفوظ ہو رہا ہے۔'],
   'Photos are not being saved in this browser. Open the file in Chrome and send the backup before leaving.': ['الصور لا تُحفظ في هذا المتصفح. افتح الملف في Chrome وأرسل النسخة الاحتياطية قبل المغادرة.', 'اس براؤزر میں تصاویر محفوظ نہیں ہو رہیں۔ فائل Chrome میں کھولیں اور جانے سے پہلے بیک اپ بھیجیں۔'],
+  'Material request': ['طلب المواد', 'میٹریل کی درخواست'],
+  'Request materials at least 2 days before they are needed on site.': ['اطلب المواد قبل يومين على الأقل من موعد الحاجة إليها في الموقع.', 'میٹریل سائٹ پر ضرورت سے کم از کم 2 دن پہلے منگوائیں۔'],
+  'Material': ['المادة', 'میٹریل'], 'e.g. 1" black steel pipe': ['مثال: ماسورة حديد أسود 1 بوصة', 'مثال: 1 انچ بلیک اسٹیل پائپ'], 'Quantity': ['الكمية', 'مقدار'], 'Needed on site by': ['مطلوبة في الموقع بتاريخ', 'سائٹ پر درکار تاریخ'],
+  '+ Add material': ['+ إضافة مادة', '+ میٹریل شامل کریں'],
+  'Is there enough material on site for tomorrow\'s plan?': ['هل توجد مواد كافية في الموقع لتنفيذ خطة الغد؟', 'کیا کل کے منصوبے کے لیے سائٹ پر کافی میٹریل موجود ہے؟'],
+  'Yes, enough': ['نعم، كافية', 'ہاں، کافی ہے'], 'No, not enough': ['لا، غير كافية', 'نہیں، کافی نہیں'],
+  'Which materials are missing? (required)': ['ما المواد الناقصة؟ (إلزامي)', 'کون سا میٹریل کم ہے؟ (لازمی)'],
   // checks
+  'Write the material and the quantity': ['اكتب المادة والكمية', 'میٹریل اور مقدار لکھیں'],
+  'Materials must be requested at least 2 days ahead: choose': ['يجب طلب المواد قبل يومين على الأقل: اختر', 'میٹریل کم از کم 2 دن پہلے منگوانا ضروری ہے: منتخب کریں'],
+  'or later': ['أو بعده', 'یا اس کے بعد'],
+  'Say if there is enough material for tomorrow\'s plan': ['حدد إن كانت المواد كافية لخطة الغد', 'بتائیں کہ کل کے منصوبے کے لیے میٹریل کافی ہے یا نہیں'],
+  'Write which materials are missing for tomorrow': ['اكتب المواد الناقصة للغد', 'کل کے لیے کم میٹریل لکھیں'],
   'required': ['مطلوب', 'لازمی'],
   'Enter the manpower on site': ['أدخل العمالة في الموقع', 'سائٹ پر افرادی قوت درج کریں'],
   'Choose why there was no work': ['اختر سبب عدم العمل', 'کام نہ ہونے کی وجہ منتخب کریں'],
@@ -517,7 +555,7 @@ const L = o => o ? (o[LANG] || o.en) : '';
 const rtl = () => LANG !== 'en';
 const applyLang = () => { document.documentElement.lang = LANG; document.documentElement.dir = rtl() ? 'rtl' : 'ltr'; };
 const M = () => {
-  const m = {}; for (const [k, f] of Object.entries(CORE.EN)) m[k] = (...a) => k === 'req' ? `${t(a[0])}: ${t('required')}` : t(f(...a));
+  const m = {}; for (const [k, f] of Object.entries(CORE.EN)) m[k] = (...a) => k === 'req' ? `${t(a[0])}: ${t('required')}` : k === 'matDate' ? `${t('Materials must be requested at least 2 days ahead: choose')} ${a[0]} ${t('or later')}` : t(f(...a));
   return m;
 };
 
@@ -538,7 +576,7 @@ const idbAll = store => new Promise(res => { try { const q = idb.transaction(sto
 async function loadAll() {
   if (idb) { for (const r of await idbAll('reports')) mem.reps[r.id] = r; for (const p of await idbAll('photos')) mem.photos[p.id] = p; }
   else { try { const raw = localStorage.getItem('msgc-daily'); mode = 'ls'; if (raw) Object.assign(mem.reps, JSON.parse(raw)); } catch { mode = 'mem'; } }
-  for (const r of Object.values(mem.reps)) for (const e of r.entries || []) e.photos = (e.photos || []).filter(id => mem.photos[id]);
+  for (const r of Object.values(mem.reps)) { for (const e of r.entries || []) e.photos = (e.photos || []).filter(id => mem.photos[id]); r.matReq ||= []; }
 }
 let saveT = null; const dirty = new Set();
 function save(r) { r.updated = Date.now(); mem.reps[r.id] = r; dirty.add(r.id); clearTimeout(saveT); saveT = setTimeout(flush, 250); }
@@ -603,7 +641,7 @@ function newRep() {
     id: 'D' + uid(), created: Date.now(),
     info: { date: isoToday(), reportNo: nextNo, project: li.project || '', projectNo: li.projectNo || '', site: li.site || '', client: li.client || '', foreman: li.foreman || '', from: li.from || '', to: li.to || '' },
     manpower: last ? JSON.parse(JSON.stringify(last.manpower)) : { ff: { tech: 0, help: 0 }, fa: { tech: 0, help: 0 } },
-    nowork: false, noworkWhy: '', entries: [newEntry()], issues: [], issueText: '', materials: '', plan: [], notes: '', sent: false,
+    nowork: false, noworkWhy: '', entries: [newEntry()], issues: [], issueText: '', matReq: [], plan: [], enough: '', missing: '', notes: '', sent: false,
   };
   save(r); flush(); return r;
 }
@@ -682,7 +720,7 @@ function entryHTML(r, e, i, errs) {
     <div class="ehead"><b>${t('Work')} ${i + 1}</b><button class="btn ghost small ${armed ? 'danger' : ''}" data-delentry="${e.id}">${armed ? t('Tap again to delete') : t('Delete')}</button></div>
     ${sysSeg}
     <label class="kv"><span class="lbl">${t('Activity')}</span><select data-ef="act" data-e="${e.id}">${optList(acts, e.act, both)}</select></label>
-    ${a && a.other ? `<label class="kv"><span class="lbl">${t('Describe the work (in English)')}</span><input data-ef="other" data-e="${e.id}" value="${h(e.other)}" dir="ltr"></label>
+    ${a && a.other ? `<label class="kv"><span class="lbl">${t('Describe the work')}</span><input data-ef="other" data-e="${e.id}" value="${h(e.other)}" dir="auto"></label>
       <label class="kv"><span class="lbl">${t('Unit')}</span><select data-ef="unit" data-e="${e.id}">${optList(Object.entries(UNITS).map(([id, u]) => ({ id, ...u })), e.unit, both)}</select></label>` : ''}
     <div class="grid2">
       <label class="kv"><span class="lbl">${t('Floor / area')}</span><select data-ef="floor" data-e="${e.id}">${optList(FLOORS, e.floor, both)}</select></label>
@@ -695,7 +733,7 @@ function entryHTML(r, e, i, errs) {
     <div class="kv"><span class="lbl">${t('Photos of the work')}</span>
       <div class="photos">${(e.photos || []).map((id, j) => mem.photos[id] ? `<span class="ph"><img src="${mem.photos[id].data}" alt=""><button data-delph="${e.id}" data-i="${j}" aria-label="${t('Remove photo')}">×</button></span>` : '').join('')}
       <label class="addph ${(e.photos || []).length ? 'opt' : ''}">📷 ${t('Camera')}<input type="file" accept="image/*" capture="environment" data-ph="${e.id}" hidden></label><label class="addph opt">${t('Gallery')}<input type="file" accept="image/*" multiple data-ph="${e.id}" hidden></label>${(e.photos || []).length ? '' : `<span class="muted">${t('photo required')}</span>`}</div></div>
-    <textarea data-ef="remark" data-e="${e.id}" dir="auto" placeholder="${t('Remark (optional, in English)')}">${h(e.remark)}</textarea>
+    <textarea data-ef="remark" data-e="${e.id}" dir="auto" placeholder="${t('Remark (optional)')}">${h(e.remark)}</textarea>
     ${errDiv('e.' + e.id, errs)}
   </div>`;
 }
@@ -705,11 +743,22 @@ function planRow(p, i) {
     <select data-pf="act" data-i="${i}">${optList(acts, p.act, both)}</select><select data-pf="floor" data-i="${i}">${optList(FLOORS, p.floor, both)}</select>
     <button class="btn ghost small" data-delplan="${i}" aria-label="${t('Delete')}">×</button></div>`;
 }
+function matRow(r, x, i, errs) {
+  const min = CORE.addDays(r.info.date, CORE.LEAD);
+  return `<div class="matrow" id="mr-${x.id}">
+    <label class="kv grow"><span class="lbl">${t('Material')}</span><input data-mf="item" data-m="${x.id}" value="${h(x.item)}" dir="auto" placeholder="${h(t('e.g. 1" black steel pipe'))}"></label>
+    <div class="grid2">
+      <label class="kv"><span class="lbl">${t('Quantity')}</span><div class="qty"><input data-mf="qty" data-m="${x.id}" type="number" inputmode="decimal" min="0" step="any" value="${h(x.qty)}"><select data-mf="unit" data-m="${x.id}" class="unitsel">${Object.entries(UNITS).map(([id, u]) => `<option value="${id}" ${x.unit === id ? 'selected' : ''}>${h(L(u))}</option>`).join('')}</select></div></label>
+      <label class="kv"><span class="lbl">${t('Needed on site by')}</span><input data-mf="by" data-m="${x.id}" type="date" min="${min}" value="${h(x.by)}"></label>
+    </div>
+    <div class="row" style="justify-content:flex-end"><button class="btn ghost small" data-delmat="${x.id}">${t('Delete')}</button></div>
+    ${errDiv('m.' + x.id, errs)}</div>`;
+}
 function renderRep() {
   const r = rep(), errs = CORE.check(r, M()), n = Object.keys(errs).length, mp = r.manpower;
   const tot = s => CORE.num(mp[s].tech) + CORE.num(mp[s].help);
   app.innerHTML = bar(r.info.project || t('Daily Report'), true) + `<main>
-    <div class="note">${t('Typed text is printed in the report exactly as written — write it in English.')}</div>
+    <div class="note">${t('Remarks and notes can be written in Arabic or English. They are printed in the report as typed; everything else prints in English.')}</div>
     <div class="card"><h2>${t('Report details')}</h2>
       <div class="grid2">${field('date', 'Date', r.info.date, errs, { type: 'date' })}${field('reportNo', 'Report No.', r.info.reportNo, errs)}</div>
       <div class="grid2">${field('project', 'Project', r.info.project, errs)}${field('projectNo', 'Project No.', r.info.projectNo, errs, { ph: 'S00063' })}</div>
@@ -732,11 +781,15 @@ function renderRep() {
       <button class="btn sec" data-act="addentry">${t('+ Add work')}</button></div>`}
     <div class="card"><h2>${t('Problems / obstacles')}</h2>
       <div class="chips">${ISSUES.map(x => `<button class="${(r.issues || []).includes(x.id) ? 'on' : ''}" data-issue="${x.id}">${h(L(x))}</button>`).join('')}</div>
-      <textarea data-rf="issueText" dir="auto" placeholder="${t('Details (optional, in English)')}">${h(r.issueText)}</textarea></div>
-    <div class="card"><h2>${t('Materials required')}</h2>
-      <textarea data-rf="materials" dir="auto" placeholder="${h(t('One per line, in English. e.g. 1" pipe 30 m'))}">${h(r.materials)}</textarea></div>
-    <div class="card"><h2>${t('Plan for tomorrow')}</h2>${(r.plan || []).map(planRow).join('')}<button class="btn sec" data-act="addplan">${t('+ Add')}</button></div>
-    <div class="card"><h2>${t('Notes')}</h2><textarea data-rf="notes" dir="auto" placeholder="${t('Optional, in English')}">${h(r.notes)}</textarea></div>
+      <textarea data-rf="issueText" dir="auto" placeholder="${t('Details (optional)')}">${h(r.issueText)}</textarea></div>
+    <div class="card"><h2>${t('Material request')}</h2><p class="muted" style="margin-top:0">${t('Request materials at least 2 days before they are needed on site.')}</p>
+      ${(r.matReq || []).map((x, i) => matRow(r, x, i, errs)).join('')}
+      <button class="btn sec" data-act="addmat">${t('+ Add material')}</button></div>
+    <div class="card"><h2>${t('Plan for tomorrow')}</h2>${(r.plan || []).map(planRow).join('')}<button class="btn sec" data-act="addplan">${t('+ Add')}</button>
+      ${(r.plan || []).length ? `<div class="kv"><span class="lbl">${t('Is there enough material on site for tomorrow\'s plan?')}</span>
+        <div class="seg two"><button class="s-yes ${r.enough === 'yes' ? 'on' : ''}" data-enough="yes">${t('Yes, enough')}</button><button class="s-no ${r.enough === 'no' ? 'on' : ''}" data-enough="no">${t('No, not enough')}</button></div>
+        ${r.enough === 'no' ? `<textarea data-rf="missing" dir="auto" placeholder="${t('Which materials are missing? (required)')}">${h(r.missing)}</textarea>` : ''}${errDiv('enough', errs)}</div>` : ''}</div>
+    <div class="card"><h2>${t('Notes')}</h2><textarea data-rf="notes" dir="auto" placeholder="${t('Optional')}">${h(r.notes)}</textarea></div>
     <div class="card" id="endcard"><h2>${t('Report')}</h2>
       ${n ? `<div class="note bad"><b>${n}</b> ${t('still need attention')} <button class="btn ghost small" data-act="showerr">${t('Show what is missing')}</button></div>` : `<div class="note ok">✓ ${t('Everything is filled in. Download the Word report and send it to the office.')}</div>`}
       <div class="row wrap"><button class="btn" data-act="word" ${n ? 'data-dim="1"' : ''}>${t('Word report (English)')}</button><button class="btn sec" data-act="backup">${t('Backup file')}</button>
@@ -775,6 +828,9 @@ app.addEventListener('click', async ev => {
   if (d.est) { entry(d.e).status = d.est; save(r); return keep(render); }
   if (d.delph) { const e = entry(d.delph); const [id] = e.photos.splice(+d.i, 1); dropPhoto(id); save(r); return keep(render); }
   if (d.issue) { const s = new Set(r.issues || []); s.has(d.issue) ? s.delete(d.issue) : s.add(d.issue); r.issues = [...s]; save(r); return keep(render); }
+  if (act === 'addmat') { const x = { id: 'M' + uid(), item: '', qty: '', unit: 'nos', by: CORE.addDays(r.info.date, CORE.LEAD) }; (r.matReq ||= []).push(x); save(r); render(); const el = $('#mr-' + x.id); if (el) { el.scrollIntoView({ block: 'center' }); el.querySelector('input').focus(); } return; }
+  if (d.delmat) { r.matReq = r.matReq.filter(x => x.id !== d.delmat); save(r); return keep(render); }
+  if (d.enough) { r.enough = d.enough; save(r); return keep(render); }
   if (act === 'addplan') { const last = (r.plan || []).slice(-1)[0]; (r.plan ||= []).push({ sys: last ? last.sys : 'ff', act: '', floor: last ? last.floor : '' }); save(r); return keep(render); }
   if (d.delplan) { r.plan.splice(+d.delplan, 1); save(r); return keep(render); }
   if (act === 'showerr') { S.showErrs = true; render(); const first = [...app.querySelectorAll('.err')].find(x => x.textContent); return first && first.scrollIntoView({ block: 'center' }); }
@@ -792,6 +848,7 @@ app.addEventListener('input', ev => {
   else if (d.mp) { const [s, k] = d.mp.split('.'); r.manpower[s][k] = Math.max(0, CORE.num(el.value)); }
   else if (d.ef && el.tagName !== 'SELECT') entry(d.e)[d.ef] = el.value;
   else if (d.rf) r[d.rf] = el.value;
+  else if (d.mf) r.matReq.find(x => x.id === d.m)[d.mf] = el.value;
   else return;
   save(r); refresh();
   if (d.mp) for (const s of ['ff', 'fa']) { const x = $('#tot-' + s); if (x) x.textContent = CORE.num(r.manpower[s].tech) + CORE.num(r.manpower[s].help); }
@@ -802,6 +859,8 @@ app.addEventListener('change', async ev => {
   if (el.id === 'restore') { const f = el.files[0]; el.value = ''; if (f) return busy(t('Building backup…'), () => restore(f)); return; }
   if (!r) return;
   if (d.ef && el.tagName === 'SELECT') { const e = entry(d.e); e[d.ef] = el.value; if (d.ef === 'act' && !(ACTS[e.act] || {}).other) e.unit = ''; save(r); return keep(render); }
+  if (d.mf === 'unit' || d.mf === 'by') { r.matReq.find(x => x.id === d.m)[d.mf] = el.value; save(r); return keep(render); }
+  if (d.info === 'date') { save(r); return keep(render); }
   if (d.pf) { const p = r.plan[+d.i]; p[d.pf] = el.value; if (d.pf === 'sys') p.act = ''; save(r); return keep(render); }
   if (d.ph) {
     const e = entry(d.ph), files = [...el.files]; el.value = '';
