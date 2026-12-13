@@ -331,7 +331,7 @@ const CORE = (() => {
   function plan(r) {
     const photos = [], refs = {};
     const list = r.nowork ? [] : [...r.entries].sort((a, b) => (a.sys === b.sys ? 0 : a.sys === 'ff' ? -1 : 1));
-    for (const x of list) for (const id of (x.photos || [])) { photos.push({ id, caption: `${SYSTEMS[x.sys].short} - ${actName(x)} - ${where(x)}` }); (refs[x.id] ||= []).push(photos.length); }
+    for (const x of list) for (const id of (x.photos || [])) { photos.push({ id, caption: `${SYSTEMS[x.sys].short} - ${actName(x)} - ${where(x)}` }); (refs[x.id] = refs[x.id] || []).push(photos.length); }
     return { list, photos, refs };
   }
   return { EN, num, dmy, addDays, LEAD, sentence, mpTotal, check, checkEntry, plan, actName, unitOf, where };
@@ -482,7 +482,7 @@ const b64bytes = b => { const s = atob(b); const u = new Uint8Array(s.length); f
 const BRAND = { logo: { ...ASSETS.logo, bytes: b64bytes(ASSETS.logo.b64) }, footer: { ...ASSETS.footer, bytes: b64bytes(ASSETS.footer.b64) } };
 const pad2 = n => String(n).padStart(2, '0');
 const isoToday = () => { const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
-const APP_VERSION = '1.1';
+const APP_VERSION = '1.2';
 
 // ---------- language: English / Arabic / Urdu ----------
 // 'English': ['Arabic', 'Urdu']
@@ -534,6 +534,7 @@ const TR = {
   'Is there enough material on site for tomorrow\'s plan?': ['هل توجد مواد كافية في الموقع لتنفيذ خطة الغد؟', 'کیا کل کے منصوبے کے لیے سائٹ پر کافی میٹریل موجود ہے؟'],
   'Yes, enough': ['نعم، كافية', 'ہاں، کافی ہے'], 'No, not enough': ['لا، غير كافية', 'نہیں، کافی نہیں'],
   'Which materials are missing? (required)': ['ما المواد الناقصة؟ (إلزامي)', 'کون سا میٹریل کم ہے؟ (لازمی)'],
+  'On iPhone / iPad: open the link in Safari (not the file from WhatsApp or Files), then Share → Add to Home Screen.': ['على الآيفون / الآيباد: افتح الرابط في Safari (وليس الملف من واتساب أو الملفات)، ثم مشاركة ← إضافة إلى الشاشة الرئيسية.', 'آئی فون / آئی پیڈ پر: لنک Safari میں کھولیں (واٹس ایپ یا فائلز سے فائل نہیں)، پھر Share ← Add to Home Screen۔'],
   // checks
   'Write the material and the quantity': ['اكتب المادة والكمية', 'میٹریل اور مقدار لکھیں'],
   'Materials must be requested at least 2 days ahead: choose': ['يجب طلب المواد قبل يومين على الأقل: اختر', 'میٹریل کم از کم 2 دن پہلے منگوانا ضروری ہے: منتخب کریں'],
@@ -576,7 +577,7 @@ const idbAll = store => new Promise(res => { try { const q = idb.transaction(sto
 async function loadAll() {
   if (idb) { for (const r of await idbAll('reports')) mem.reps[r.id] = r; for (const p of await idbAll('photos')) mem.photos[p.id] = p; }
   else { try { const raw = localStorage.getItem('msgc-daily'); mode = 'ls'; if (raw) Object.assign(mem.reps, JSON.parse(raw)); } catch { mode = 'mem'; } }
-  for (const r of Object.values(mem.reps)) { for (const e of r.entries || []) e.photos = (e.photos || []).filter(id => mem.photos[id]); r.matReq ||= []; }
+  for (const r of Object.values(mem.reps)) { for (const e of r.entries || []) e.photos = (e.photos || []).filter(id => mem.photos[id]); r.matReq = r.matReq || []; }
 }
 let saveT = null; const dirty = new Set();
 function save(r) { r.updated = Date.now(); mem.reps[r.id] = r; dirty.add(r.id); clearTimeout(saveT); saveT = setTimeout(flush, 250); }
@@ -692,7 +693,7 @@ function renderHome() {
   const lastTxt = last ? new Date(last).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : t('never');
   const todayDone = last && new Date(last).toDateString() === new Date().toDateString();
   app.innerHTML = bar(t('Daily Report')) + `<main>
-    ${mode === 'idb' ? `<div class="note ok">✓ ${t('Saved on this device as you go.')}</div>` : `<div class="note bad">${t('Photos are not being saved in this browser. Open the file in Chrome and send the backup before leaving.')}</div>`}
+    ${mode === 'idb' ? `<div class="note ok">✓ ${t('Saved on this device as you go.')}</div>` : `<div class="note bad">${t('Photos are not being saved in this browser. Open the file in Chrome and send the backup before leaving.')}<br>${t('On iPhone / iPad: open the link in Safari (not the file from WhatsApp or Files), then Share → Add to Home Screen.')}<br><span dir="ltr">yousifay.github.io/MSGC-PPM-APP/daily/</span></div>`}
     <div class="card"><h2>${t('Daily progress report')}</h2><div class="muted">${t('Fire fighting and fire alarm works')}</div><div style="height:14px"></div>
       <button class="btn" data-act="new">${t('New report')}</button></div>
     ${list.length ? `<div class="card"><h2>${t('Reports on this device')}</h2>${list.map(r => { const ok = !Object.keys(CORE.check(r)).length; return `<div class="row vrow"><div><b dir="ltr">${h(CORE.dmy(r.info.date))}</b> · ${h(r.info.project || '—')}${r.info.reportNo ? ' · #' + h(r.info.reportNo) : ''}
@@ -828,10 +829,10 @@ app.addEventListener('click', async ev => {
   if (d.est) { entry(d.e).status = d.est; save(r); return keep(render); }
   if (d.delph) { const e = entry(d.delph); const [id] = e.photos.splice(+d.i, 1); dropPhoto(id); save(r); return keep(render); }
   if (d.issue) { const s = new Set(r.issues || []); s.has(d.issue) ? s.delete(d.issue) : s.add(d.issue); r.issues = [...s]; save(r); return keep(render); }
-  if (act === 'addmat') { const x = { id: 'M' + uid(), item: '', qty: '', unit: 'nos', by: CORE.addDays(r.info.date, CORE.LEAD) }; (r.matReq ||= []).push(x); save(r); render(); const el = $('#mr-' + x.id); if (el) { el.scrollIntoView({ block: 'center' }); el.querySelector('input').focus(); } return; }
+  if (act === 'addmat') { const x = { id: 'M' + uid(), item: '', qty: '', unit: 'nos', by: CORE.addDays(r.info.date, CORE.LEAD) }; (r.matReq = r.matReq || []).push(x); save(r); render(); const el = $('#mr-' + x.id); if (el) { el.scrollIntoView({ block: 'center' }); el.querySelector('input').focus(); } return; }
   if (d.delmat) { r.matReq = r.matReq.filter(x => x.id !== d.delmat); save(r); return keep(render); }
   if (d.enough) { r.enough = d.enough; save(r); return keep(render); }
-  if (act === 'addplan') { const last = (r.plan || []).slice(-1)[0]; (r.plan ||= []).push({ sys: last ? last.sys : 'ff', act: '', floor: last ? last.floor : '' }); save(r); return keep(render); }
+  if (act === 'addplan') { const last = (r.plan || []).slice(-1)[0]; (r.plan = r.plan || []).push({ sys: last ? last.sys : 'ff', act: '', floor: last ? last.floor : '' }); save(r); return keep(render); }
   if (d.delplan) { r.plan.splice(+d.delplan, 1); save(r); return keep(render); }
   if (act === 'showerr') { S.showErrs = true; render(); const first = [...app.querySelectorAll('.err')].find(x => x.textContent); return first && first.scrollIntoView({ block: 'center' }); }
   if (act === 'word') {
@@ -865,7 +866,7 @@ app.addEventListener('change', async ev => {
   if (d.ph) {
     const e = entry(d.ph), files = [...el.files]; el.value = '';
     const a = ACTS[e.act], label = [r.info.project, a ? (a.other ? e.other || a.en : a.en) : '', FLOOR[e.floor] ? FLOOR[e.floor].en : ''].filter(Boolean).join(' - ');
-    for (const f of files) { try { const p = await compress(f, label); savePhoto(p); (e.photos ||= []).push(p.id); } catch { toast(t('Could not read that image')); } }
+    for (const f of files) { try { const p = await compress(f, label); savePhoto(p); (e.photos = e.photos || []).push(p.id); } catch { toast(t('Could not read that image')); } }
     save(r); return keep(render);
   }
 });
