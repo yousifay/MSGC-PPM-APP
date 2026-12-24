@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "MSGC General Checklist",
+  "short_name": "MSGC Checklist",
+  "description": "MSGC routine inspection checklist for fire fighting and fire alarm. Works offline.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F4F5F8",
+  "theme_color": "#14213D",
+  "icons": [
+    { "src": "../icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "../icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
