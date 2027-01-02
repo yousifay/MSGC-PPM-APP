@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>MSGC Office - Field Reports</title>
+<style>
+:root{--navy:#1B2F52;--red:#C62828;--bg:#F3F5F9;--line:#DDE2EA;--muted:#667085;--ok:#1E7A3C;--okb:#E8F5EC;--warn:#7A4B00;--warnb:#FFF4E5}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:#1D2433}
+header{background:var(--navy);color:#fff;padding:12px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;flex:1}header .who{font-size:13px;opacity:.85}
+nav{display:flex;gap:4px;background:#fff;border-bottom:1px solid var(--line);padding:0 16px;overflow-x:auto}
+nav button{border:0;background:none;padding:12px 14px;font:inherit;font-weight:600;color:var(--muted);border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+nav button.on{color:var(--navy);border-bottom-color:var(--red)}
+main{max-width:1200px;margin:0 auto;padding:18px 16px 60px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:14px}
+.card h2{font-size:16px;margin:0 0 10px;color:var(--navy)}
+.muted{color:var(--muted)}.small{font-size:13px}
+input,select{font:inherit;padding:8px 10px;border:1px solid #CBD2DC;border-radius:8px;min-height:40px;background:#fff}
+.btn{font:inherit;font-weight:600;border:0;border-radius:8px;padding:9px 16px;min-height:40px;cursor:pointer;background:var(--navy);color:#fff}
+.btn.sec{background:#EEF2F8;color:var(--navy)}.btn.danger{background:var(--red)}.btn.sm{padding:5px 10px;min-height:32px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.form{display:grid;gap:10px;max-width:380px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:8px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);background:#FAFBFD;position:sticky;top:0}
+.tw{overflow-x:auto}
+.pill{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:600;background:#EEF2F8;color:var(--navy)}
+.pill.ok{background:var(--okb);color:var(--ok)}.pill.warn{background:var(--warnb);color:var(--warn)}.pill.bad{background:#FDECEC;color:var(--red)}
+.note{border-radius:10px;padding:10px 14px;margin-bottom:12px;font-weight:600}.note.ok{background:var(--okb);color:var(--ok)}.note.warn{background:var(--warnb);color:var(--warn)}.note.bad{background:#FDECEC;color:var(--red)}
+.bar{height:14px;border-radius:7px;background:#E6EAF0;overflow:hidden}.bar>div{height:100%;background:var(--ok)}.bar.w>div{background:#E0A100}.bar.b>div{background:var(--red)}
+.err{color:var(--red);font-size:14px;min-height:18px}
+.stat b{display:block;font-size:22px;color:var(--navy)}
+.fl a{display:inline-block;margin:2px 6px 2px 0}
+a{color:#2457A6;cursor:pointer}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1D2433;color:#fff;padding:10px 18px;border-radius:10px;display:none;z-index:9;max-width:90vw}
+</style>
+</head>
+<body>
+<header><h1>MSGC Office · Field Reports</h1><span class="who" id="who"></span></header>
+<nav id="nav" hidden>
+  <button data-tab="reports" class="on">Reports</button><button data-tab="tablets">Tablets</button><button data-tab="team">Team</button><button data-tab="storage">Storage</button>
+</nav>
+<main id="app"><div class="card muted">Loading…</div></main>
+<div id="toast"></div>
+<script>
+(() => {
+const URL_ = 'https://chrixabzpmlnrwtnaccs.supabase.co';
+const KEY = 'sb_publishable_nngbkHHiwFcVSRvvaXAGow_mIAZEbtL';   // public key; every row is protected by sign-in + row-level security
+const DOMAIN = 'field.msgc-app.local';
+const SS = 'msgc-office-session';   // kept for this browser tab only (shared office PCs)
+const app = document.getElementById('app');
+const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const toast = (m, ms = 3000) => { const t = document.getElementById('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', ms); };
+const fmtB = b => b >= 1073741824 ? (b / 1073741824).toFixed(2) + ' GB' : b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.round((b || 0) / 1024) + ' KB';
+const dt = s => s ? new Date(s).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-';
+const dmy = s => { if (!s) return '-'; const d = String(s).slice(0, 10).split('-'); return d.length === 3 ? `${d[2]}/${d[1]}/${d[0]}` : s; };
+const ago = s => { if (!s) return 'never'; const m = (Date.now() - new Date(s)) / 60000; return m < 2 ? 'just now' : m < 60 ? Math.round(m) + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' days ago'; };
+const APPS = { ppm: 'PPM visit', routine: 'General checklist', daily: 'Daily report' };
+
+let S = { tab: 'reports', users: [], uploads: [], devices: [], usage: null, f: { app: '', q: '', from: '', to: '' } };
+let sess = null; try { sess = JSON.parse(sessionStorage.getItem(SS) || 'null'); } catch {}
+const saveSess = () => { try { sess ? sessionStorage.setItem(SS, JSON.stringify(sess)) : sessionStorage.removeItem(SS); } catch {} };
+
+async function req(path, opts = {}) {
+  const r = await fetch(URL_ + path, { ...opts, headers: { apikey: KEY, ...(opts.headers || {}) } });
+  const txt = await r.text(); let b = null; try { b = txt ? JSON.parse(txt) : null; } catch { b = txt; }
+  if (!r.ok) { const e = new Error((b && (b.error || b.msg || b.message || b.error_description)) || 'HTTP ' + r.status); e.status = r.status; throw e; }
+  return b;
+}
+async function tok() {
+  if (!sess) throw new Error('Sign in again');
+  if (sess.exp - 60 > Date.now() / 1000) return sess.at;
+  try {
+    const n = await req('/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: sess.rt }) });
+    sess = { ...sess, at: n.access_token, rt: n.refresh_token, exp: Math.floor(Date.now() / 1000) + n.expires_in }; saveSess(); return sess.at;
+  } catch (e) { sess = null; saveSess(); render(); throw new Error('Sign in again'); }
+}
+const api = async (path, opts = {}) => req(path, { ...opts, headers: { Authorization: 'Bearer ' + await tok(), 'Content-Type': 'application/json', ...(opts.headers || {}) } });
+const fn = async (action, body = {}, auth = true) => req('/functions/v1/msgc-admin', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(auth ? { Authorization: 'Bearer ' + await tok() } : { Authorization: 'Bearer ' + KEY }) }, body: JSON.stringify({ action, ...body }) });
+
+// ---------- sign-in / first setup ----------
+async function signIn(u, p) {
+  const s = await req('/auth/v1/token?grant_type=password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: `${u.trim().toLowerCase()}@${DOMAIN}`, password: p }) })
+    .catch(e => { throw new Error(e.status === 400 ? 'Wrong username or password' : e.message); });
+  const prof = await req(`/rest/v1/profiles?select=name,role,active&user_id=eq.${s.user.id}`, { headers: { Authorization: 'Bearer ' + s.access_token } });
+  if (!prof[0] || prof[0].role !== 'admin' || !prof[0].active) throw new Error('This account is not an office (admin) account');
+  sess = { at: s.access_token, rt: s.refresh_token, exp: Math.floor(Date.now() / 1000) + s.expires_in, uid: s.user.id, name: prof[0].name }; saveSess();
+}
+async function renderGate() {
+  document.getElementById('nav').hidden = true; document.getElementById('who').textContent = '';
+  let st = null; try { st = await fn('status', {}, false); } catch (e) { app.innerHTML = `<div class="note bad">Cannot reach the server: ${h(e.message)}. Check the internet and reload.</div>`; return; }
+  if (!st.setup_done) {
+    app.innerHTML = `<div class="card"><h2>First-time setup</h2>
+      <p class="muted">Create the first office account. ${st.setup_code_set ? 'You need the setup code that was saved in Supabase.' : '<b>The setup code has not been saved in Supabase yet</b> (Edge Functions → Secrets → <code>MSGC_SETUP_CODE</code>, at least 8 characters). Save it, then reload this page.'}</p>
+      <div class="form"><input id="g-code" type="password" placeholder="Setup code"><input id="g-name" placeholder="Your name"><input id="g-user" placeholder="Username (e.g. yousif)" autocapitalize="none">
+      <input id="g-pass" type="password" placeholder="Password (at least 8 characters)"><button class="btn" data-a="setup" ${st.setup_code_set ? '' : 'disabled'}>Create office account</button><div class="err" id="g-err"></div></div></div>`;
+    return;
+  }
+  app.innerHTML = `<div class="card" style="max-width:420px;margin:30px auto"><h2>Office sign-in</h2>
+    <div class="form"><input id="g-user" placeholder="Username" autocapitalize="none" autocomplete="username"><input id="g-pass" type="password" placeholder="Password" autocomplete="current-password">
+    <button class="btn" data-a="signin">Sign in</button><div class="err" id="g-err"></div></div></div>`;
+}
+
+// ---------- data ----------
+async function loadAll() {
+  const [users, uploads, devices, usage] = await Promise.all([
+    api('/rest/v1/profiles?select=user_id,name,username,role,active,created_at&order=name'),
+    api('/rest/v1/uploads?select=id,app,record_id,user_id,site,title,report_date,status,summary,files,app_version,client_updated_at,updated_at&order=updated_at.desc&limit=1000'),
+    api('/rest/v1/devices?select=*&order=last_seen.desc'),
+    api('/rest/v1/rpc/usage_stats', { method: 'POST', body: '{}' }).catch(() => null)
+  ]);
+  Object.assign(S, { users, uploads, devices, usage: Array.isArray(usage) ? usage[0] : usage });
+}
+const userName = id => { const u = S.users.find(x => x.user_id === id); return u ? u.name : '?'; };
+const pct = () => { const u = S.usage; if (!u) return null; return { files: u.files_bytes / u.files_limit * 100, db: u.db_bytes / u.db_limit * 100 }; };
+
+// ---------- views ----------
+function storageBanner() {
+  const p = pct(); if (!p) return '';
+  const m = Math.max(p.files, p.db);
+  if (m >= 95) return `<div class="note bad">Storage is ${m.toFixed(0)}% full. New uploads may stop soon. The tablets keep working and keep everything until there is space. Go to Storage and free up space.</div>`;
+  if (m >= 80) return `<div class="note warn">Storage is ${m.toFixed(0)}% full. Free up space soon (Storage tab). The tablets are not affected.</div>`;
+  return '';
+}
+function summaryLine(u) {
+  const s = u.summary || {};
+  if (u.app === 'ppm') return `Visit ${h(s.visitNo)} · ${h(s.done)}/${h(s.total)} assets · <b>${h(s.defects || 0)}</b> defects${s.newAssets ? ` · ${h(s.newAssets)} new assets` : ''}${s.annual ? ' · annual' : ''} · tech: ${h(s.technician || '-')}`;
+  if (u.app === 'routine') return `No ${h(s.reportNo || '-')} · ${h(s.site || '')} · <b>${h(s.defects || 0)}</b> NO answers · tech: ${h(s.technician || '-')}`;
+  if (u.app === 'daily') return s.nowork ? 'No work today' : `Manpower ${h(s.manpower)} · ${h(s.items)} activities${s.issues ? ` · <b>${h(s.issues)}</b> issues` : ''}${s.materials ? ` · ${h(s.materials)} material requests` : ''}${s.enough === 'no' ? ' · <span class="pill warn">not enough material for tomorrow</span>' : ''} · foreman: ${h(s.foreman || '-')}`;
+  return '';
+}
+function filtered() {
+  const f = S.f, q = f.q.trim().toLowerCase();
+  return S.uploads.filter(u => (!f.app || u.app === f.app) && (!f.from || (u.report_date || '') >= f.from) && (!f.to || (u.report_date || '') <= f.to)
+    && (!q || [u.site, u.title, userName(u.user_id), JSON.stringify(u.summary || {})].join(' ').toLowerCase().includes(q)));
+}
+function viewReports() {
+  const list = filtered(), f = S.f;
+  const today = new Date().toISOString().slice(0, 10);
+  const cnt = a => S.uploads.filter(u => u.app === a && String(u.updated_at).slice(0, 10) === today).length;
+  return `${storageBanner()}
+  <div class="grid" style="margin-bottom:14px">${Object.entries(APPS).map(([k, n]) => `<div class="card stat"><span class="muted small">${n}s uploaded today</span><b>${cnt(k)}</b></div>`).join('')}
+   <div class="card stat"><span class="muted small">Total on the server</span><b>${S.uploads.length}</b></div></div>
+  <div class="card"><div class="row">
+    <select id="f-app"><option value="">All reports</option>${Object.entries(APPS).map(([k, n]) => `<option value="${k}" ${f.app === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
+    <input id="f-q" placeholder="Search site, project, technician…" value="${h(f.q)}" style="flex:1;min-width:200px">
+    <label class="small muted">From <input type="date" id="f-from" value="${h(f.from)}"></label><label class="small muted">To <input type="date" id="f-to" value="${h(f.to)}"></label>
+    <button class="btn sec" data-a="reload">Refresh</button></div></div>
+  <div class="card tw"><table><thead><tr><th>Date</th><th>Type</th><th>Site / project</th><th>Details</th><th>By</th><th>Uploaded</th><th>Files</th></tr></thead><tbody>
+  ${list.length ? list.map(u => `<tr><td>${dmy(u.report_date)}</td><td>${APPS[u.app] || h(u.app)}<br><span class="pill ${u.status === 'finished' || u.status === 'signed' || u.status === 'complete' ? 'ok' : ''}">${h(u.status || '')}</span></td>
+    <td><b>${h(u.site || '-')}</b><div class="small muted">${h(u.title || '')}</div></td><td class="small">${summaryLine(u)}</td><td>${h(userName(u.user_id))}</td>
+    <td class="small">${dt(u.updated_at)}<div class="muted">v${h(u.app_version || '')}</div></td>
+    <td class="fl small">${(u.files || []).map((x, i) => `<a data-a="dl" data-id="${h(u.id)}" data-i="${i}">⬇ ${h(x.name)}</a><span class="muted">(${fmtB(x.size)})</span><br>`).join('') || (u.summary && u.summary.files_removed_at ? '<span class="muted">file removed to free space</span><br>' : '')}
+      <a data-a="json" data-id="${h(u.id)}">⬇ data (.json)</a></td></tr>`).join('') : `<tr><td colspan="7" class="muted">No reports${S.uploads.length ? ' match the filter' : ' yet. They appear here when a signed-in tablet is online.'}</td></tr>`}
+  </tbody></table></div>`;
+}
+function viewTablets() {
+  return `${storageBanner()}<div class="card"><h2>Tablets</h2><p class="muted small" style="margin-top:0">Each tablet reports in every few minutes while the app is open and online. "Waiting" means reports saved on the tablet but not uploaded yet; they stay safe on the tablet and upload on their own.</p>
+  <div class="tw"><table><thead><tr><th>Signed in as</th><th>App</th><th>Last seen</th><th>Waiting</th><th>Last problem</th><th>Device</th></tr></thead><tbody>
+  ${S.devices.length ? S.devices.map(d => { const old = (Date.now() - new Date(d.last_seen)) > 3 * 86400000; return `<tr><td><b>${h(userName(d.user_id))}</b></td><td>${APPS[d.app] || h(d.app)} <span class="muted small">v${h(d.app_version || '')}</span></td>
+    <td><span class="pill ${old ? 'warn' : 'ok'}">${ago(d.last_seen)}</span></td><td>${d.pending ? `<span class="pill warn">${h(d.pending)}</span>` : '<span class="pill ok">0</span>'}</td>
+    <td class="small">${d.last_error && d.pending ? h(d.last_error) : '<span class="muted">-</span>'}</td><td class="small muted">${h(String(d.label || '').replace(/Mozilla\/5.0 /, '').slice(0, 70))}</td></tr>`; }).join('') : '<tr><td colspan="6" class="muted">No tablet has signed in yet.</td></tr>'}
+  </tbody></table></div></div>`;
+}
+function viewTeam() {
+  return `<div class="card"><h2>Add a technician</h2><div class="row">
+    <input id="n-name" placeholder="Full name"><input id="n-user" placeholder="Username (e.g. ahmed.k)" autocapitalize="none"><input id="n-pass" placeholder="Password (8+ characters)">
+    <select id="n-role"><option value="tech">Technician / foreman</option><option value="admin">Office (admin)</option></select><button class="btn" data-a="create">Add</button></div><div class="err" id="n-err"></div>
+    <p class="muted small">Give the technician the username and password. They sign in once on the tablet's home screen (Office sync card). Signing in is optional: the apps work the same without it.</p></div>
+  <div class="card tw"><h2>Accounts</h2><table><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody>
+  ${S.users.map(u => `<tr><td><b>${h(u.name)}</b></td><td>${h(u.username)}</td><td>${u.role === 'admin' ? 'Office' : 'Technician'}</td><td><span class="pill ${u.active ? 'ok' : 'bad'}">${u.active ? 'active' : 'disabled'}</span></td>
+    <td class="row">${u.user_id === sess.uid ? '<span class="muted small">you</span>' : `<button class="btn sm ${u.active ? 'sec' : ''}" data-a="toggle" data-id="${u.user_id}" data-on="${u.active ? 0 : 1}">${u.active ? 'Disable' : 'Enable'}</button>`}
+      <button class="btn sm sec" data-a="reset" data-id="${u.user_id}">New password</button></td></tr>`).join('')}
+  </tbody></table><p class="muted small">Disabling stops the account from uploading at once. Anything on that tablet stays on the tablet; nothing is deleted.</p></div>`;
+}
+function viewStorage() {
+  const u = S.usage, p = pct();
+  if (!u) return `<div class="card muted">Storage figures are not available right now.</div>`;
+  const barc = x => x >= 95 ? 'b' : x >= 80 ? 'w' : '';
+  const withFiles = S.uploads.filter(x => (x.files || []).length);
+  return `${storageBanner()}<div class="card"><h2>Free plan storage</h2>
+    <p class="small"><b>Report files:</b> ${fmtB(u.files_bytes)} of ${fmtB(u.files_limit)} (${u.files_count} files)</p><div class="bar ${barc(p.files)}"><div style="width:${Math.min(100, p.files).toFixed(1)}%"></div></div>
+    <p class="small" style="margin-top:14px"><b>Database:</b> ${fmtB(u.db_bytes)} of ${fmtB(u.db_limit)}</p><div class="bar ${barc(p.db)}"><div style="width:${Math.min(100, p.db).toFixed(1)}%"></div></div>
+    <p class="muted small">If storage fills up, the tablets keep working exactly as before and keep their reports; only the upload waits until there is space.</p></div>
+  <div class="card"><h2>Free up space</h2><p class="muted small" style="margin-top:0">Removes the Word files of older reports from the server. The report record (site, date, findings summary and data) stays in the list. Download anything you need first; the tablets' own daily backups are not touched.</p>
+    <div class="row"><label>Remove files of reports older than <select id="fr-days">${[30, 60, 90, 180, 365].map(d => `<option value="${d}" ${d === 90 ? 'selected' : ''}>${d} days</option>`).join('')}</select></label>
+    <button class="btn danger" data-a="free">Check and remove…</button></div><div class="small muted" style="margin-top:8px">${withFiles.length} reports currently have files on the server.</div></div>`;
+}
+async function render() {
+  if (!sess) return renderGate();
+  document.getElementById('nav').hidden = false;
+  document.getElementById('who').innerHTML = `${h(sess.name)} · <a data-a="signout" style="color:#fff">Sign out</a>`;
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === S.tab));
+  app.innerHTML = ({ reports: viewReports, tablets: viewTablets, team: viewTeam, storage: viewStorage }[S.tab])();
+}
+async function refresh(quiet) {
+  try { await loadAll(); render(); if (!quiet) toast('Updated'); }
+  catch (e) { if (!sess) return; app.innerHTML = `<div class="note bad">Could not load: ${h(e.message)}</div>`; }
+}
+
+// ---------- actions ----------
+const val = id => (document.getElementById(id) || {}).value || '';
+const setErr = (id, m) => { const x = document.getElementById(id); if (x) x.textContent = m; };
+function saveAs(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
+async function download(u, i) {
+  const f = u.files[i];
+  const s = await api('/storage/v1/object/sign/reports/' + f.path.split('/').map(encodeURIComponent).join('/'), { method: 'POST', body: JSON.stringify({ expiresIn: 600 }) });
+  const r = await fetch(URL_ + '/storage/v1' + s.signedURL); if (!r.ok) throw new Error('Download failed');
+  saveAs(await r.blob(), f.name);
+}
+async function freeUp(days) {
+  const cut = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+  const old = S.uploads.filter(u => (u.files || []).length && (u.report_date || String(u.updated_at).slice(0, 10)) < cut);
+  if (!old.length) return toast(`No report older than ${days} days has files on the server.`, 4000);
+  const bytes = old.reduce((t, u) => t + u.files.reduce((a, f) => a + (f.size || 0), 0), 0);
+  if (!confirm(`Remove ${old.reduce((t, u) => t + u.files.length, 0)} files (${fmtB(bytes)}) from ${old.length} reports dated before ${dmy(cut)}?\n\nThe report records stay. This cannot be undone.`)) return;
+  let n = 0;
+  for (const u of old) {
+    await api('/storage/v1/object/reports', { method: 'DELETE', body: JSON.stringify({ prefixes: u.files.map(f => f.path) }) });
+    await api('/rest/v1/uploads?id=eq.' + encodeURIComponent(u.id), { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ files: [], summary: { ...(u.summary || {}), files_removed_at: new Date().toISOString() } }) });
+    n++;
+  }
+  toast(`Removed the files of ${n} reports.`, 4000); await refresh(true);
+}
+document.addEventListener('click', async e => {
+  const t = e.target.closest('[data-tab]'); if (t) { S.tab = t.dataset.tab; render(); return; }
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const a = b.dataset.a;
+  try {
+    if (a === 'signin') { b.disabled = true; setErr('g-err', '…'); try { await signIn(val('g-user'), val('g-pass')); await refresh(true); } catch (x) { b.disabled = false; setErr('g-err', x.message); } return; }
+    if (a === 'setup') { b.disabled = true; setErr('g-err', '…');
+      try { await fn('setup', { code: val('g-code'), name: val('g-name'), username: val('g-user'), password: val('g-pass') }, false); await signIn(val('g-user'), val('g-pass')); await refresh(true); toast('Office account created'); }
+      catch (x) { b.disabled = false; setErr('g-err', x.message); } return; }
+    if (a === 'signout') { sess = null; saveSess(); render(); return; }
+    if (a === 'reload') return refresh();
+    if (a === 'dl') { const u = S.uploads.find(x => x.id === b.dataset.id); toast('Downloading…', 1500); return await download(u, +b.dataset.i); }
+    if (a === 'json') { const rows = await api('/rest/v1/uploads?select=*&id=eq.' + encodeURIComponent(b.dataset.id)); const r = rows[0]; return saveAs(new Blob([JSON.stringify(r, null, 1)], { type: 'application/json' }), `${(r.title || r.id).replace(/[\\/:*?"<>|]/g, '-')}.json`); }
+    if (a === 'create') { b.disabled = true; setErr('n-err', '');
+      try { await fn('create', { name: val('n-name'), username: val('n-user'), password: val('n-pass'), role: val('n-role') }); toast('Account added'); await refresh(true); }
+      catch (x) { b.disabled = false; setErr('n-err', x.message); } return; }
+    if (a === 'toggle') { const on = b.dataset.on === '1'; if (!on && !confirm('Disable this account? It stops uploading at once; the tablet keeps its reports.')) return; await fn('set_active', { user_id: b.dataset.id, active: on }); toast(on ? 'Enabled' : 'Disabled'); return refresh(true); }
+    if (a === 'reset') { const p = prompt('New password (at least 8 characters). The technician will need to sign in again on the tablet.'); if (!p) return; await fn('reset_password', { user_id: b.dataset.id, password: p }); return toast('Password changed'); }
+    if (a === 'free') return await freeUp(+val('fr-days'));
+  } catch (x) { toast('Failed: ' + x.message, 5000); }
+});
+document.addEventListener('input', e => {
+  const m = { 'f-app': 'app', 'f-q': 'q', 'f-from': 'from', 'f-to': 'to' }[e.target.id]; if (!m) return;
+  S.f[m] = e.target.value; const pos = e.target.selectionStart; render();
+  const el = document.getElementById(e.target.id); if (el) { el.focus(); try { if (pos != null) el.setSelectionRange(pos, pos); } catch {} }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && /^g-/.test(e.target.id)) { const b = document.querySelector('[data-a=signin],[data-a=setup]'); if (b) b.click(); } });
+setInterval(() => { if (sess && !document.hidden) refresh(true); }, 120000);
+sess ? refresh(true) : render();
+})();
+</script>
+</body>
+</html>
